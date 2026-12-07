@@ -120,8 +120,8 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
 
                 $mainContent = $domDocument->saveHTML();
                 unset($domDocument);
-                // remove whitespace between tags... libxml is not very helpful since it's very depending on the installed version
-                $mainContent = preg_replace('/>\s+</', '><', $mainContent);
+                // whitespace between tags is kept: removing it glues inline elements together
+                // (e.g. two adjacent spans are translated as one sentence)
                 // replace non-closing <br> with self-closing one <br/>
                 $mainContent = str_replace('<br>', '<br/>', $mainContent);
                 // DeepL bills whitespace, collapse indentation inside text nodes as well
