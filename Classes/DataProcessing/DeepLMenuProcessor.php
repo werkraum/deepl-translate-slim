@@ -13,8 +13,6 @@ namespace Werkraum\DeeplTranslate\DataProcessing;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
-use TYPO3\CMS\Core\Http\ServerRequestFactory;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Site\Entity\NullSite;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteInterface;
@@ -23,7 +21,6 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3\CMS\Frontend\ContentObject\DataProcessorInterface;
-use TYPO3\CMS\Frontend\Controller\TypoScriptFrontendController;
 use TYPO3\CMS\Frontend\Utility\CanonicalizationUtility;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\DeepL\LanguageMapping;
@@ -38,8 +35,9 @@ class DeepLMenuProcessor implements DataProcessorInterface
         if (!empty($authenticationKey)) {
             $deepL = new DeepL($authenticationKey);
             $languages = $deepL->languages('target');
-            $site = $this->getCurrentSite();
-            $currentLanguage = $this->getCurrentLanguage();
+            $request = $cObj->getRequest();
+            $site = $this->getCurrentSite($request);
+            $currentLanguage = $this->getCurrentLanguage($request);
 
             // [{"languageId":0,"locale":"en_US.UTF-8","title":"English","navigationTitle":"English","twoLetterIsoCode":"en","hreflang":"en-EN","direction":"","flag":"flags-en-us-gb","link":"\/","active":1,"current":0,"available":1},{"languageId":1,"locale":"de_DE","title":"Deutsch","navigationTitle":"Deutsch","twoLetterIsoCode":"de","hreflang":"de-DE","direction":"","flag":"flags-de","link":"\/de\/","active":0,"current":0,"available":1}]
             $menu = [];
@@ -65,7 +63,7 @@ class DeepLMenuProcessor implements DataProcessorInterface
                         'hreflang' => $language,
                         'direction' => '',
                         'flag' => 'flags-' . LanguageMapping::deepLToTYPO3($language),
-                        'link' => $this->getLink($language, $targetSourceLanguage),
+                        'link' => $this->getLink($cObj, $language, $targetSourceLanguage),
                         'active' => false,
                         'current' => false,
                         'available' => true,
@@ -84,21 +82,19 @@ class DeepLMenuProcessor implements DataProcessorInterface
         return $processedData;
     }
 
-    protected function getLink(string $language, int $sourceLanguage): string
+    protected function getLink(ContentObjectRenderer $cObj, string $language, int $sourceLanguage): string
     {
+        $request = $cObj->getRequest();
+        $pageInformation = $request->getAttribute('frontend.page.information');
         // Temporarily remove current mountpoint information as we want to have the
         // URL of the target page and not of the page within the mountpoint if the
         // current page is a mountpoint.
-        if ((new Typo3Version())->getMajorVersion() < 13) {
-            $previousMp = $this->getTypoScriptFrontendController()->MP;
-            $this->getTypoScriptFrontendController()->MP = '';
-        } else {
-            $previousMp = $this->getRequest()->getAttribute('frontend.page.information')->getMountPoint();
-            $this->getRequest()->getAttribute('frontend.page.information')->setMountPoint('');
-        }
+        $previousMp = $pageInformation->getMountPoint();
+        $pageInformation->setMountPoint('');
 
-        $link = $this->getTypoScriptFrontendController()->cObj->typoLink_URL([
-            'parameter' => $this->getCurrentPageId() . ',' . $this->getPageType(),
+        $currentPageId = $pageInformation->getId();
+        $link = $cObj->typoLink_URL([
+            'parameter' => $currentPageId . ',' . $request->getAttribute('routing')->getPageType(),
             'forceAbsoluteUrl' => true,
             'addQueryString' => true,
             'addQueryString.' => [
@@ -106,7 +102,7 @@ class DeepLMenuProcessor implements DataProcessorInterface
                 'exclude' => implode(
                     ',',
                     CanonicalizationUtility::getParamsToExcludeForCanonicalizedUrl(
-                        $this->getCurrentPageId(),
+                        $currentPageId,
                         (array)$GLOBALS['TYPO3_CONF_VARS']['FE']['additionalCanonicalizedUrlParameters']
                     )
                 )
@@ -114,63 +110,28 @@ class DeepLMenuProcessor implements DataProcessorInterface
             'language' => $sourceLanguage,
             'additionalParams' => '&deepl=' . $language
         ]);
-        if ((new Typo3Version())->getMajorVersion() < 13) {
-            $this->getTypoScriptFrontendController()->MP = $previousMp;
-        } else {
-            $this->getRequest()->getAttribute('frontend.page.information')->setMountPoint($previousMp);
-        }
+        $pageInformation->setMountPoint($previousMp);
         return $link;
     }
 
     /**
      * Returns the currently configured "site" if a site is configured (= resolved) in the current request.
      */
-    protected function getCurrentSite(): SiteInterface
+    protected function getCurrentSite(ServerRequestInterface $request): SiteInterface
     {
         try {
             return GeneralUtility::makeInstance(SiteFinder::class)
-                ->getSiteByPageId($this->getCurrentPageId());
+                ->getSiteByPageId($request->getAttribute('frontend.page.information')->getId());
         } catch (SiteNotFoundException) {
             return new NullSite();
         }
     }
 
-    /**
-     * @return TypoScriptFrontendController
-     */
-    protected function getTypoScriptFrontendController(): TypoScriptFrontendController
+    private function getCurrentLanguage(ServerRequestInterface $request): SiteLanguage
     {
-        return $GLOBALS['TSFE'];
-    }
-
-    protected function getRequest(): ServerRequestInterface
-    {
-        return $GLOBALS['TYPO3_REQUEST'] ?? ServerRequestFactory::fromGlobals();
-    }
-
-    private function getCurrentLanguage(): SiteLanguage
-    {
-        $request = $this->getRequest();
         if ($request->getAttribute('originalLanguage') instanceof SiteLanguage) {
             return $request->getAttribute('originalLanguage');
         }
         return $request->getAttribute('language');
     }
-
-    private function getPageType(): string
-    {
-        if ((new Typo3Version())->getMajorVersion() < 13) {
-            return $this->getTypoScriptFrontendController()->getPageArguments()->getPageType();
-        }
-        return $this->getRequest()->getAttribute('routing')->getPageType();
-    }
-
-    private function getCurrentPageId(): int
-    {
-        if ((new Typo3Version())->getMajorVersion() < 13) {
-            return $this->getTypoScriptFrontendController()->id;
-        }
-        return $this->getRequest()->getAttribute('frontend.page.information')->getId();
-    }
-
 }

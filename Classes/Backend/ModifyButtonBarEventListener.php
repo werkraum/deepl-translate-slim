@@ -15,9 +15,8 @@ use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Backend\Template\Components\ButtonBar;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Http\ServerRequestFactory;
-use TYPO3\CMS\Core\Imaging\Icon;
+use TYPO3\CMS\Core\Imaging\IconSize;
 use TYPO3\CMS\Core\Imaging\IconFactory;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Page\PageRenderer;
 
@@ -50,16 +49,11 @@ class ModifyButtonBarEventListener
             $button->setDataAttributes(['id' => $pageId]);
             $button->setClasses('deepl-clear-page-cache');
             $button->setHref('#');
-            $button->setIcon($this->iconFactory->getIcon('actions-deepl-cache-clear', Icon::SIZE_SMALL));
+            $button->setIcon($this->iconFactory->getIcon('actions-deepl-cache-clear', IconSize::SMALL));
             $button->setTitle($this->getLanguageService()->sL('LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:clearPageCacheTitle'));
             $buttons[ButtonBar::BUTTON_POSITION_RIGHT][0][] = $button;
 
-            if ((new Typo3Version)->getMajorVersion() < 13) {
-                /** @var PageRenderer $pageRenderer */
-                $this->pageRenderer->loadRequireJsModule('TYPO3/CMS/WrDeeplTranslate/ClearCache');
-            } else {
-                $this->pageRenderer->loadJavaScriptModule('@deepl/ClearCache.mjs');
-            }
+            $this->pageRenderer->loadJavaScriptModule('@deepl/ClearCache.mjs');
             $event->setButtons($buttons);
         }
 

@@ -14,8 +14,9 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Http\ServerRequestFactory;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
-use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Fluid\View\StandaloneView;
+use TYPO3\CMS\Core\View\ViewFactoryData;
+use TYPO3\CMS\Core\View\ViewFactoryInterface;
+use TYPO3\CMS\Fluid\View\FluidViewAdapter;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorInterface;
 use Werkraum\DeeplTranslate\Dom\DomDocumentService;
@@ -26,7 +27,8 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
     private string $text;
 
     public function __construct(
-        private DomDocumentService $domDocumentService
+        private DomDocumentService $domDocumentService,
+        private ViewFactoryInterface $viewFactory,
     ) {
     }
 
@@ -54,8 +56,11 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
 
         $languageData = $deepL->languageData($requestedLanguage);
 
-        $view = GeneralUtility::makeInstance(StandaloneView::class);
-        $view->setTemplateSource('<f:format.raw><f:spaceless>' . $translatedByMachineText . '</f:spaceless></f:format.raw>');
+        $view = $this->viewFactory->create(new ViewFactoryData(request: $request));
+        if (!$view instanceof FluidViewAdapter) {
+            throw new \RuntimeException('A Fluid view is required to render the "translated by machine" text.', 1765100000);
+        }
+        $view->getRenderingContext()->getTemplatePaths()->setTemplateSource('<f:format.raw><f:spaceless>' . $translatedByMachineText . '</f:spaceless></f:format.raw>');
         $view->assignMultiple([
             'source' => $language->getNavigationTitle(),
             'target' => $languageData['name'],

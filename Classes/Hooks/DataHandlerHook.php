@@ -10,6 +10,7 @@
 
 namespace Werkraum\DeeplTranslate\Hooks;
 
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -42,8 +43,11 @@ class DataHandlerHook
             $this->clearDeeplCacheForPage($uid);
         }
         if ($action === 'update' && $table === 'tt_content') {
-            $pid = $dataHandler->getPID($table, $uid);
-            $this->clearDeeplCacheForPage($pid);
+            // DataHandler::getPID() is gone in TYPO3 v14
+            $record = BackendUtility::getRecord($table, $uid, 'pid', '', false);
+            if ($record !== null) {
+                $this->clearDeeplCacheForPage((int)$record['pid']);
+            }
         }
         if ($action === 'new' && $table === 'tt_content') {
             $pid = $modifiedFields['pid'];
