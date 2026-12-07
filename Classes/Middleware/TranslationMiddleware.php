@@ -122,6 +122,11 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                 $mainContent = preg_replace('/>\s+</', '><', $mainContent);
                 // replace non-closing <br> with self-closing one <br/>
                 $mainContent = str_replace('<br>', '<br/>', $mainContent);
+                // DeepL bills whitespace, collapse indentation inside text nodes as well
+                $collapseWhitespace = (bool)($config['collapseWhitespace'] ?? true);
+                if ($collapseWhitespace) {
+                    $mainContent = StringUtility::collapseWhitespace($mainContent);
+                }
 
                 // request translation
                 $supportsFormality = $this->deepL->supportsFormality($requestedLanguage);
@@ -131,6 +136,12 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
 
                     if (empty($toTranslate)) {
                         continue;
+                    }
+                    if ($collapseWhitespace) {
+                        $toTranslate = \array_map(
+                            static fn ($text) => \is_string($text) ? StringUtility::collapseWhitespace($text) : $text,
+                            $toTranslate
+                        );
                     }
 
                     if ($processor->sendMultipleTranslationRequests()) {
