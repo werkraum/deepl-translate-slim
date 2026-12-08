@@ -209,6 +209,7 @@ abstract class TranslationBehaviourTestCase extends AbstractTranslationTestCase
     {
         $this->writeSiteConfiguration(remove: [
             'deepl_exclude_elements_by_selector',
+            'deepl_split_content_by_selectors',
             'deepl_replace_links',
             'deepl_replace_links_attribute',
             'deepl_hreflang',
