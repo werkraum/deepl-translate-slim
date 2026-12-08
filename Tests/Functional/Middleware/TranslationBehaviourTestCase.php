@@ -203,4 +203,25 @@ abstract class TranslationBehaviourTestCase extends AbstractTranslationTestCase
 
         self::assertSame([], FakeDeepL::translateRequests());
     }
+
+    #[Test]
+    public function aSiteWithoutTheOptionalSettingsIsTranslated(): void
+    {
+        $this->writeSiteConfiguration(remove: [
+            'deepl_exclude_elements_by_selector',
+            'deepl_replace_links',
+            'deepl_replace_links_attribute',
+            'deepl_hreflang',
+            'deepl_recaptcha',
+            'deepl_recaptcha_redirect_to_page',
+            'deepl_translated_by_machine',
+            'deepl_translate_translated_by_machine',
+            'deepl_translated_by_machine_target',
+        ]);
+
+        $response = $this->requestPage();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $this->body($response));
+    }
 }

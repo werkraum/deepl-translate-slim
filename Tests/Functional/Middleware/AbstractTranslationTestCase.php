@@ -83,7 +83,10 @@ abstract class AbstractTranslationTestCase extends FunctionalTestCase
         return 'page.constants.typoscript';
     }
 
-    protected function writeSiteConfiguration(array $override = []): void
+    /**
+     * @param list<string> $remove settings missing from the site configuration, as in a site created before they existed
+     */
+    protected function writeSiteConfiguration(array $override = [], array $remove = []): void
     {
         $configuration = array_replace([
             'rootPageId' => 1,
@@ -113,6 +116,7 @@ abstract class AbstractTranslationTestCase extends FunctionalTestCase
             'deepl_translate_translated_by_machine' => false,
             'deepl_translated_by_machine_target' => '',
         ], $override);
+        $configuration = array_diff_key($configuration, array_flip($remove));
         $this->get(SiteWriter::class)->write('website', $configuration);
         $this->get(CacheManager::class)->flushCaches();
     }

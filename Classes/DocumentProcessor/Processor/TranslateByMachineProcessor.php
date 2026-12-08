@@ -52,7 +52,7 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
         $deepL = GeneralUtility::makeInstance(DeepL::class);
         $currentUri = $request->getUri();
 
-        $translatedByMachineText = (string)$site->getConfiguration()['deepl_translated_by_machine'];
+        $translatedByMachineText = (string)($site->getConfiguration()['deepl_translated_by_machine'] ?? '');
         $translatedByMachineText = \str_replace('originalLink', 'originalLink -> f:format.raw()', $translatedByMachineText);
 
         $languageData = $deepL->languageData($requestedLanguage);
@@ -76,7 +76,7 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
         $request = $this->getRequest();
         /** @var Site $site */
         $site = $request->getAttribute('site', null);
-        $translateTranslatedByMachineText = (bool)$site->getConfiguration()['deepl_translate_translated_by_machine'];
+        $translateTranslatedByMachineText = (bool)($site->getConfiguration()['deepl_translate_translated_by_machine'] ?? false);
         if ($translateTranslatedByMachineText) {
             return [$this->text];
         }
@@ -96,7 +96,7 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
         $request = $this->getRequest();
         /** @var Site $site */
         $site = $request->getAttribute('site', null);
-        $translatedByMachineTarget = (string)$site->getConfiguration()['deepl_translated_by_machine_target'];
+        $translatedByMachineTarget = (string)($site->getConfiguration()['deepl_translated_by_machine_target'] ?? '');
 
         $xpath = new \DOMXPath($document);
         $target = $xpath->query("//*[@id='$translatedByMachineTarget']")->item(0);
