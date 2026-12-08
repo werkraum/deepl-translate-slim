@@ -68,7 +68,7 @@
         "typo3/cms-extbase": "^13.4 || ^14.3",
         "typo3/cms-fluid": "^13.4 || ^14.3",
         "typo3/cms-frontend": "^13.4 || ^14.3",
-        "werkraum/deepl-translate": "^2.0",
+        "werkraum/deepl-translate": "^2.0.1",
         "typo3/cms-info": "^13.4 || ^14.3"
     },
     "autoload-dev": {
