@@ -34,6 +34,7 @@ use TYPO3\CMS\Core\Type\Bitmask\Permission;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Werkraum\DeeplTranslate\Cache\DeeplCacheManager;
 use Werkraum\DeeplTranslate\UserFunc\LanguageProvider;
+use Werkraum\DeeplTranslate\Translation\Segment\SegmentRepository;
 
 /**
  * Lists the cached DeepL translations per page and target language below the
@@ -63,6 +64,7 @@ class CacheOverviewController
         protected readonly UriBuilder $uriBuilder,
         protected readonly ModuleProvider $moduleProvider,
         protected readonly ModuleTemplateFactory $moduleTemplateFactory,
+        private readonly SegmentRepository $segmentRepository,
     ) {
     }
 
@@ -85,6 +87,7 @@ class CacheOverviewController
             $pageId !== 0 && isset($pageInfo['title']) ? $pageInfo['title'] : ''
         );
         $view->assign('accessContent', $accessContent);
+        $view->assign('memoryStatistics', $this->segmentRepository->isAvailable() ? $this->segmentRepository->statistics() : []);
         if ($accessContent) {
             $this->setPageInformation($view, $pageInfo);
             $view->assign('id', $pageId);

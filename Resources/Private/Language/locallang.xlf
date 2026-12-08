@@ -102,6 +102,24 @@
 			<trans-unit id="site.deepl_recaptcha_redirect_to_page.description">
 				<source>Use this site to redirect the user to verify their access vie recaptcha.</source>
 			</trans-unit>
+			<trans-unit id="memory.title" resname="memory.title">
+				<source>Translation memory</source>
+			</trans-unit>
+			<trans-unit id="memory.description" resname="memory.description">
+				<source>Translations stored per paragraph, heading or list item, for all sites. Reused characters were taken from the memory instead of being sent to DeepL again.</source>
+			</trans-unit>
+			<trans-unit id="memory.language" resname="memory.language">
+				<source>Target language</source>
+			</trans-unit>
+			<trans-unit id="memory.segments" resname="memory.segments">
+				<source>Stored translations</source>
+			</trans-unit>
+			<trans-unit id="memory.characters" resname="memory.characters">
+				<source>Billed characters</source>
+			</trans-unit>
+			<trans-unit id="memory.reused" resname="memory.reused">
+				<source>Reused characters</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>
