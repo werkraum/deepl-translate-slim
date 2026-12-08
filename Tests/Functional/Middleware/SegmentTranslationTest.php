@@ -139,6 +139,83 @@ final class SegmentTranslationTest extends TranslationBehaviourTestCase
         self::assertContains(0, array_map('intval', $rows), 'text outside of content elements');
     }
 
+    #[Test]
+    public function aChangedParagraphIsTranslatedWithoutClearingAnyCache(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        HtmlFixtureRenderer::$replacements = ['schön dich zu sehen' => 'schön, dich zu sehen'];
+
+        $body = $this->body($this->requestPage());
+
+        self::assertSame(['Hallo <strong>Welt</strong>, schön, dich zu sehen.'], $this->sentTexts());
+        self::assertStringContainsString('EN(, schön, dich zu sehen.)', $body);
+    }
+
+    #[Test]
+    public function aChangedLinkIsServedWithoutClearingAnyCache(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        HtmlFixtureRenderer::$replacements = ['<a href="/" title="Zur Startseite">' => '<a href="/start" title="Zur Startseite">'];
+
+        $body = $this->body($this->requestPage());
+
+        self::assertSame([], FakeDeepL::translateRequests());
+        self::assertStringContainsString('href="/start?deepl=EN-GB"', $body);
+    }
+
+    #[Test]
+    public function markupThatChangesOnEveryRequestCostsNothing(): void
+    {
+        HtmlFixtureRenderer::$replacements = ['<meta charset="utf-8">' => '<meta charset="utf-8"><meta name="csrf-token" content="first">'];
+        $this->requestPage();
+        FakeDeepL::reset();
+        HtmlFixtureRenderer::$replacements = ['<meta charset="utf-8">' => '<meta charset="utf-8"><meta name="csrf-token" content="second">'];
+
+        $body = $this->body($this->requestPage());
+
+        self::assertSame([], FakeDeepL::translateRequests());
+        self::assertStringContainsString('content="second"', $body);
+    }
+
+    #[Test]
+    public function anUnchangedPageIsServedFromThePageCacheWithoutAskingTheMemory(): void
+    {
+        $this->requestPage();
+        $hits = $this->segmentHits();
+
+        $this->requestPage();
+
+        self::assertSame($hits, $this->segmentHits());
+    }
+
+    #[Test]
+    public function aTranslationCachedBeforeAnUpdateIsKeptAndChecksChangesFromThenOn(): void
+    {
+        $body = $this->body($this->requestPage());
+        $cache = $this->get(DeeplCacheManager::class)->getCache('deepl_translate_cache');
+        $identifiers = array_values($cache->getBackend()->findIdentifiersByTag('deeplPage_1_EN-GB'));
+        self::assertCount(1, $identifiers);
+        // an entry as written before the update: the translation alone, with its tags
+        $cache->set($identifiers[0], $cache->get($identifiers[0])['translation'], ['deeplPageId_1', 'deeplPage_1_EN-GB', 'deepl_translations']);
+        $this->getConnectionPool()->getConnectionForTable('tx_deepl_segment')->truncate('tx_deepl_segment');
+        FakeDeepL::reset();
+
+        self::assertSame($body, $this->body($this->requestPage()));
+        self::assertSame([], FakeDeepL::translateRequests(), 'the old entry is used');
+
+        HtmlFixtureRenderer::$replacements = ['Randnotiz' => 'Randbemerkung'];
+        self::assertStringContainsString('EN(Randbemerkung)', $this->body($this->requestPage()), 'a change is noticed');
+        self::assertCount(1, $cache->getBackend()->findIdentifiersByTag('deeplPageId_1'), 'tags are kept');
+    }
+
+    private function segmentHits(): int
+    {
+        return (int)$this->get(ConnectionPool::class)->getConnectionForTable('tx_deepl_segment')
+            ->executeQuery('SELECT SUM(hits) FROM tx_deepl_segment')->fetchOne();
+    }
+
     /**
      * Clears the translated pages only, as an editor saving a record does.
      */

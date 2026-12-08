@@ -120,7 +120,17 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $event = $this->eventDispatcher->dispatch(new CacheIdentifierEvent($subRequest, $cacheIdentifier));
             $cacheIdentifier = $event->getCacheIdentifier();
 
-            if (($translation = $this->cache->get($cacheIdentifier)) === false) {
+            $tags = [
+                "deeplPageId_{$pageArguments->getPageId()}", // flush by page id
+                "deeplPage_{$pageArguments->getPageId()}_{$requestedLanguage}", // used for cache overview
+                'deepl_translations', // flush all
+            ];
+            // with translation memory a changed page is cheap to translate again: only changed
+            // text costs, so the cached translation is valid only for the page it was made from
+            $translationMemory = (bool)($config['translationMemory'] ?? false);
+            $sourceHash = $translationMemory ? \hash('xxh128', $contents) : null;
+
+            if (($translation = $this->getCachedTranslation($cacheIdentifier, $sourceHash, $tags)) === null) {
                 $deepL = GeneralUtility::makeInstance(DeepL::class);
 
                 $domDocument = $this->domDocumentService->fromStringContent($contents);
@@ -169,7 +179,7 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                     $requestedLanguage,
                     $deepL->supportsFormality($requestedLanguage)
                 );
-                $translator = (bool)($config['translationMemory'] ?? false) ? $this->segmentTranslator : $this->directTranslator;
+                $translator = $translationMemory ? $this->segmentTranslator : $this->directTranslator;
                 $results = $translator->translate($jobs, $parameters, new TranslationScope((int)$pageArguments?->getPageId()));
 
                 foreach ($processors as $index => $processor) {
@@ -193,17 +203,11 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                 $translation = $translatedDocument->saveHTML();
                 unset($translatedDocument);
                 // put result into cache
-                $tags = [
-                    "deeplPageId_{$pageArguments->getPageId()}", // flush by page id
-                    "deeplPage_{$pageArguments->getPageId()}_{$requestedLanguage}", // used for cache overview
-                    'deepl_translations', // flush all
-                ];
-
                 /** @var BeforeSettingTranslationIntoCacheEvent $event */
                 $event = $this->eventDispatcher->dispatch(new BeforeSettingTranslationIntoCacheEvent($translation, $tags, $cacheIdentifier));
                 $this->cache->set(
                     $event->getCacheIdentifier(),
-                    $event->getText(),
+                    $sourceHash === null ? $event->getText() : ['source' => $sourceHash, 'translation' => $event->getText()],
                     $event->getTags()
                 );
             }
@@ -299,6 +303,33 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         }
 
         return $response;
+    }
+
+    /**
+     * The cached translation of the page, or null if there is none or it was made from
+     * other content than $sourceHash. Without a $sourceHash every cached translation is valid.
+     *
+     * An entry written before translations were tied to their source is taken as made from
+     * the current page, as it was before, so an update does not translate every page again.
+     *
+     * @param list<string> $tags
+     */
+    private function getCachedTranslation(string $cacheIdentifier, ?string $sourceHash, array $tags): ?string
+    {
+        $entry = $this->cache->get($cacheIdentifier);
+        if (\is_string($entry)) {
+            if ($sourceHash !== null) {
+                $this->cache->set($cacheIdentifier, ['source' => $sourceHash, 'translation' => $entry], $tags);
+            }
+            return $entry;
+        }
+        if (!\is_array($entry) || !\is_string($entry['translation'] ?? null)) {
+            return null;
+        }
+        if ($sourceHash !== null && ($entry['source'] ?? null) !== $sourceHash) {
+            return null;
+        }
+        return $entry['translation'];
     }
 
     /**

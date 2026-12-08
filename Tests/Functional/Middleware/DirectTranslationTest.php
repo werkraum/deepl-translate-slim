@@ -15,6 +15,7 @@ namespace Werkraum\DeeplTranslate\Tests\Functional\Middleware;
 
 use PHPUnit\Framework\Attributes\Test;
 use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
+use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\HtmlFixtureRenderer;
 
 /**
  * The translation pipeline without translation memory: every text as it is, one request per job.
@@ -50,5 +51,18 @@ final class DirectTranslationTest extends TranslationBehaviourTestCase
 
         FakeDeepL::reset();
         self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $this->body($this->requestPage()), 'the damaged translation is not cached');
+    }
+
+    #[Test]
+    public function aChangedPageKeepsItsTranslationUntilTheCacheIsCleared(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        HtmlFixtureRenderer::$replacements = ['schön dich zu sehen' => 'schön, dich zu sehen'];
+
+        $body = $this->body($this->requestPage());
+
+        self::assertSame([], FakeDeepL::translateRequests(), 'without translation memory every change would cost the whole page');
+        self::assertStringContainsString('EN(, schön dich zu sehen.)', $body);
     }
 }

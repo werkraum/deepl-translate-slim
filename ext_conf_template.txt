@@ -29,5 +29,5 @@ clearCache=0
 # cat=Advanced; type=boolean; label=Collapse whitespace before translation: DeepL bills whitespace. Runs of spaces, tabs and line breaks in text content are reduced to one space (tags, attributes, pre, textarea, script and style stay untouched). Disable if your CSS uses white-space: pre, pre-wrap or pre-line outside of pre elements.
 collapseWhitespace=1
 
-# cat=Advanced; type=boolean; label=Translation memory: Store translations per paragraph, list item or heading instead of per page. Unchanged text is taken from the memory on every page and is not sent to DeepL again. Requires the database tables of this extension (Admin Tools > Maintenance > Analyze Database Structure).
+# cat=Advanced; type=boolean; label=Translation memory: Store translations per paragraph, list item or heading instead of per page. Unchanged text is taken from the memory on every page and is not sent to DeepL again. A translated page is renewed as soon as the page changes, no cache has to be cleared. Requires the database tables of this extension (Admin Tools > Maintenance > Analyze Database Structure).
 translationMemory=0
