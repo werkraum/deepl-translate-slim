@@ -210,6 +210,24 @@ final class SegmentTranslationTest extends TranslationBehaviourTestCase
         self::assertCount(1, $cache->getBackend()->findIdentifiersByTag('deeplPageId_1'), 'tags are kept');
     }
 
+    #[Test]
+    public function textSharedByPagesIsTranslatedAndStoredOnce(): void
+    {
+        HtmlFixtureRenderer::$replacements = ['<a href="/" title="Zur Startseite">Start</a>' => '<a href="/" class="active" title="Zur Startseite">Start</a>'];
+        $this->requestPage();
+        HtmlFixtureRenderer::$replacements = [];
+        FakeDeepL::reset();
+
+        // the second page has the same menu and texts, its menu item is not active
+        $this->requestPage('deepl=EN-GB', 2);
+
+        self::assertSame([], FakeDeepL::translateRequests());
+        $connection = $this->getConnectionPool()->getConnectionForTable('tx_deepl_segment');
+        $segments = (int)$connection->count('*', 'tx_deepl_segment', []);
+        self::assertSame($segments, (int)$connection->count('*', 'tx_deepl_segment_usage', ['page_uid' => 1]));
+        self::assertSame($segments, (int)$connection->count('*', 'tx_deepl_segment_usage', ['page_uid' => 2]));
+    }
+
     private function segmentHits(): int
     {
         return (int)$this->get(ConnectionPool::class)->getConnectionForTable('tx_deepl_segment')
