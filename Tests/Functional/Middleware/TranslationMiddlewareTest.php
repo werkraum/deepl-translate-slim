@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Werkraum\DeeplTranslate\Tests\Functional\Middleware;
 
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Frontend\Page\CacheHashCalculator;
 use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
 use Werkraum\DeeplTranslatePro\EventListener\UpdateDeeplTranslationParamsEventListener;
 
@@ -179,5 +180,42 @@ final class TranslationMiddlewareTest extends AbstractTranslationTestCase
 
         self::assertSame([], FakeDeepL::translateRequests());
         self::assertStringContainsString('<h1>Willkommen</h1>', $body);
+    }
+
+    #[Test]
+    public function aQueryArgumentThatChangesThePageGetsItsOwnTranslation(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        $cacheHash = $this->get(CacheHashCalculator::class)->generateForParameters('&id=1&page=2');
+
+        $response = $this->requestPage('deepl=EN-GB&page=2&cHash=' . $cacheHash);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertNotSame([], FakeDeepL::translateRequests(), 'page=2 must not be served the translation of page=1');
+    }
+
+    #[Test]
+    public function queryArgumentsExcludedFromTheCacheHashShareTheTranslation(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+
+        $response = $this->requestPage('deepl=EN-GB&utm_source=newsletter&gclid=abc');
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([], FakeDeepL::translateRequests());
+    }
+
+    #[Test]
+    public function argumentOrderDoesNotSplitTheCache(): void
+    {
+        $cacheHash = $this->get(CacheHashCalculator::class)->generateForParameters('&id=1&a=1&b=2');
+        $this->requestPage('deepl=EN-GB&a=1&b=2&cHash=' . $cacheHash);
+        FakeDeepL::reset();
+
+        $this->requestPage('b=2&cHash=' . $cacheHash . '&a=1&deepl=EN-GB');
+
+        self::assertSame([], FakeDeepL::translateRequests());
     }
 }

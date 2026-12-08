@@ -27,6 +27,7 @@ use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Frontend\Page\CacheHashCalculator;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorChain;
 use Werkraum\DeeplTranslate\Dom\DomDocumentService;
@@ -49,6 +50,7 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         protected FrontendInterface $cache,
         private Context $context,
         protected DomDocumentService $domDocumentService,
+        private CacheHashCalculator $cacheHashCalculator,
     ) {
     }
 
@@ -100,6 +102,10 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $cacheIdentifier = md5((string)(clone $subRequest->getUri())
                 ->withQuery('')
                 ->withFragment(''));
+            $cacheVariant = $this->getCacheVariant($subRequest, $pageArguments);
+            if ($cacheVariant !== '') {
+                $cacheIdentifier = md5($cacheIdentifier . $cacheVariant);
+            }
 
             $cacheIdentifier = md5($cacheIdentifier . $requestedLanguage . $targetSourceLanguage);
 
@@ -324,5 +330,24 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         }
 
         return $response;
+    }
+
+    /**
+     * Query arguments and the page type that select different content of the same URL.
+     *
+     * Only arguments relevant for the cHash count, the same TYPO3 uses for its page cache,
+     * so tracking parameters such as utm_source or the deepl argument itself do not split
+     * the cache. A request without such arguments keeps the identifier it had before.
+     */
+    private function getCacheVariant(ServerRequestInterface $request, ?PageArguments $pageArguments): string
+    {
+        $pageId = $pageArguments?->getPageId() ?? 0;
+        $relevantParameters = $this->cacheHashCalculator->getRelevantParameters('id=' . $pageId . '&' . $request->getUri()->getQuery());
+        unset($relevantParameters['id']);
+        $pageType = $pageArguments?->getPageType() ?? '0';
+        if ($relevantParameters === [] && ($pageType === '' || $pageType === '0')) {
+            return '';
+        }
+        return \json_encode(['type' => $pageType, 'arguments' => $relevantParameters], \JSON_THROW_ON_ERROR);
     }
 }
