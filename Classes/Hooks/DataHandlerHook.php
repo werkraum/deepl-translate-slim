@@ -32,10 +32,10 @@ class DataHandlerHook
         array &$modifiedFields,
         DataHandler $dataHandler
     ): void {
-        $clearCache = (bool)GeneralUtility::makeInstance(ExtensionConfiguration::class)
-            ->get('wr_deepl_translate', 'clearCache');
-
-        if (false === $clearCache) {
+        $configuration = GeneralUtility::makeInstance(ExtensionConfiguration::class)->get('wr_deepl_translate');
+        // with translation memory the middleware notices a changed page itself and translates
+        // only what changed, clearing the translation here would only cost a cache miss
+        if (!(bool)($configuration['clearCache'] ?? false) || (bool)($configuration['translationMemory'] ?? false)) {
             return;
         }
 

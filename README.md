@@ -42,6 +42,7 @@ You have to provide an ``authenticationKey``. Make sure to set the API Type to *
 | outlineDetection   | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
 | splittingTags      | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
 | clearCache         | See [Caching](#Caching)                                                                                                                                        |
+| translationMemory  | See [Caching](#Caching)                                                                                                                                        |
 
 ## Site Configuration Values
 
@@ -93,7 +94,9 @@ The extension has its own cache to ensure that translations are retained in the 
 
 ![deepl_menu_clear_cache.png](Resources/Public/Images/deepl_menu_clear_cache.png)
 
-You can enable ``cacheClear`` in the extension configuration to always flush the translations on page or page content change. By default it is disabled.
+You can enable ``clearCache`` in the extension configuration to always flush the translations on page or page content change. By default it is disabled.
+
+With ``translationMemory`` enabled, translations are stored per paragraph, heading or list item as well. A text that appears on many pages, such as a menu item, is translated and stored once. When a page changes, the next request notices it and sends only the changed text to DeepL; no cache has to be cleared and ``clearCache`` is ignored. The memory needs the database tables of this extension: run *Admin Tools > Maintenance > Analyze Database Structure* after enabling it.
 
 A dedicated view in the InfoModule provides a detailed overview of all cached pages.
 
