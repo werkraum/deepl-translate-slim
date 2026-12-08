@@ -30,4 +30,4 @@ clearCache=0
 collapseWhitespace=1
 
 # cat=Advanced; type=boolean; label=Translation memory: Store translations per paragraph, list item or heading instead of per page. Unchanged text is taken from the memory on every page and is not sent to DeepL again. A translated page is renewed as soon as the page changes, no cache has to be cleared. Requires the database tables of this extension (Admin Tools > Maintenance > Analyze Database Structure).
-translationMemory=0
+translationMemory=1

@@ -228,6 +228,17 @@ final class SegmentTranslationTest extends TranslationBehaviourTestCase
         self::assertSame($segments, (int)$connection->count('*', 'tx_deepl_segment_usage', ['page_uid' => 2]));
     }
 
+    #[Test]
+    public function withoutItsTablesThePageIsTranslatedAsBefore(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('tx_deepl_segment')->executeStatement('DROP TABLE tx_deepl_segment');
+
+        $response = $this->requestPage();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $this->body($response));
+    }
+
     private function segmentHits(): int
     {
         return (int)$this->get(ConnectionPool::class)->getConnectionForTable('tx_deepl_segment')

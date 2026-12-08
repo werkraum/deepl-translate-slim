@@ -38,6 +38,7 @@ use Werkraum\DeeplTranslate\Middleware\Event\IsTranslationAllowedEvent;
 use Werkraum\DeeplTranslate\Site\Entity\SiteLanguage as DeeplSiteLanguage;
 use Werkraum\DeeplTranslate\StringUtility;
 use Werkraum\DeeplTranslate\Translation\DirectTranslator;
+use Werkraum\DeeplTranslate\Translation\Segment\SegmentRepository;
 use Werkraum\DeeplTranslate\Translation\SegmentTranslator;
 use Werkraum\DeeplTranslate\Translation\TranslationJob;
 use Werkraum\DeeplTranslate\Translation\TranslationParameters;
@@ -58,6 +59,7 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         private CacheHashCalculator $cacheHashCalculator,
         private DirectTranslator $directTranslator,
         private SegmentTranslator $segmentTranslator,
+        private SegmentRepository $segmentRepository,
     ) {
     }
 
@@ -127,7 +129,12 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             ];
             // with translation memory a changed page is cheap to translate again: only changed
             // text costs, so the cached translation is valid only for the page it was made from
-            $translationMemory = (bool)($config['translationMemory'] ?? false);
+            $translationMemory = (bool)($config['translationMemory'] ?? true);
+            if ($translationMemory && !$this->segmentRepository->isAvailable()) {
+                // until the database analyzer created the tables after an update, translate as before
+                $translationMemory = false;
+                $this->logger->warning('The translation memory is enabled, but its tables do not exist. Create them in Admin Tools > Maintenance > Analyze Database Structure.');
+            }
             $sourceHash = $translationMemory ? \hash('xxh128', $contents) : null;
 
             if (($translation = $this->getCachedTranslation($cacheIdentifier, $sourceHash, $tags)) === null) {

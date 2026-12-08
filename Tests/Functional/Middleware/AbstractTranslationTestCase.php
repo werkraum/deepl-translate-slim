@@ -54,6 +54,7 @@ abstract class AbstractTranslationTestCase extends FunctionalTestCase
                 'splittingTags' => '',
                 'clearCache' => '0',
                 'collapseWhitespace' => '1',
+                'translationMemory' => '0',
             ],
         ],
         'SYS' => [
