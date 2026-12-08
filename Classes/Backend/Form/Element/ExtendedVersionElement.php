@@ -11,8 +11,6 @@
 namespace Werkraum\DeeplTranslate\Backend\Form\Element;
 
 use TYPO3\CMS\Backend\Form\Element\AbstractFormElement;
-use TYPO3\CMS\Backend\Form\NodeFactory;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\StringUtility;
 use Werkraum\DeeplTranslate\ExtendedVersionHelper;
@@ -23,11 +21,8 @@ class ExtendedVersionElement extends AbstractFormElement
     private ExtendedVersionHelper $extendedVersionHelper;
 
 
-    public function __construct(NodeFactory $nodeFactory = null, array $data = [])
+    public function __construct()
     {
-        if ((new Typo3Version)->getMajorVersion() < 13) {
-            parent::__construct($nodeFactory, $data);
-        }
         $this->extendedVersionHelper = GeneralUtility::makeInstance(ExtendedVersionHelper::class);
     }
 
@@ -61,7 +56,8 @@ class ExtendedVersionElement extends AbstractFormElement
         $html[] =      '</div>';
         $html[] =   '</div>';
         $html[] = '</div>';
-        $resultArray['html'] = implode(LF, $html);
+        // Since TYPO3 v13 a FormEngine element has to render its own label or legend
+        $resultArray['html'] = $this->wrapWithFieldsetAndLegend(implode(LF, $html));
 
         return $resultArray;
     }

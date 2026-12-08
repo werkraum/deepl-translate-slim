@@ -35,7 +35,7 @@ class ExcludeByCssProcessor implements DocumentProcessorInterface, LoggerAwareIn
     {
         /** @var Site $site */
         $site = $this->getRequest()->getAttribute('site', null);
-        $excludeByCssSelector = (string)$site->getConfiguration()['deepl_exclude_elements_by_selector'];
+        $excludeByCssSelector = (string)($site->getConfiguration()['deepl_exclude_elements_by_selector'] ?? '');
         if ($excludeByCssSelector !== '') {
             $xpath = new \DOMXPath($document);
             $excludeByCssSelector = explode(',', $excludeByCssSelector);

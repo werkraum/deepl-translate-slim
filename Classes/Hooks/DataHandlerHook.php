@@ -10,10 +10,13 @@
 
 namespace Werkraum\DeeplTranslate\Hooks;
 
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Werkraum\DeeplTranslate\Cache\DeeplCacheManager;
+use Werkraum\DeeplTranslate\Translation\Segment\SegmentRepository;
 
 class DataHandlerHook
 {
@@ -31,10 +34,15 @@ class DataHandlerHook
         array &$modifiedFields,
         DataHandler $dataHandler
     ): void {
-        $clearCache = (bool)GeneralUtility::makeInstance(ExtensionConfiguration::class)
-            ->get('wr_deepl_translate', 'clearCache');
-
-        if (false === $clearCache) {
+        $configuration = GeneralUtility::makeInstance(ExtensionConfiguration::class)->get('wr_deepl_translate');
+        // with translation memory the middleware notices a changed page itself and translates
+        // only what changed, clearing the translation here would only cost a cache miss
+        if (!(bool)($configuration['clearCache'] ?? false)) {
+            return;
+        }
+        if ((bool)($configuration['translationMemory'] ?? true)
+            && (new SegmentRepository(GeneralUtility::makeInstance(ConnectionPool::class)))->isAvailable()
+        ) {
             return;
         }
 
@@ -42,8 +50,11 @@ class DataHandlerHook
             $this->clearDeeplCacheForPage($uid);
         }
         if ($action === 'update' && $table === 'tt_content') {
-            $pid = $dataHandler->getPID($table, $uid);
-            $this->clearDeeplCacheForPage($pid);
+            // DataHandler::getPID() is gone in TYPO3 v14
+            $record = BackendUtility::getRecord($table, $uid, 'pid', '', false);
+            if ($record !== null) {
+                $this->clearDeeplCacheForPage((int)$record['pid']);
+            }
         }
         if ($action === 'new' && $table === 'tt_content') {
             $pid = $modifiedFields['pid'];
