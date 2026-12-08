@@ -94,6 +94,18 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
             file_put_contents($file, $actual);
         }
         self::assertFileExists($file, 'Snapshot missing, create it with UPDATE_SNAPSHOTS=1');
-        self::assertSame($canonicalize((string)file_get_contents($file)), $canonicalize($actual));
+        $expected = $canonicalize((string)file_get_contents($file));
+        $actual = $canonicalize($actual);
+        if ($expected !== $actual) {
+            $offset = strspn($expected ^ $actual, "\0");
+            self::fail(sprintf(
+                "Snapshot %s differs at byte %d.\nexpected: %s\nactual:   %s",
+                $name,
+                $offset,
+                json_encode(substr($expected, max(0, $offset - 120), 240)),
+                json_encode(substr($actual, max(0, $offset - 120), 240))
+            ));
+        }
+        self::assertSame($expected, $actual);
     }
 }
