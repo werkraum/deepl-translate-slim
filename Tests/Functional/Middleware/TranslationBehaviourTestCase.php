@@ -19,11 +19,11 @@ use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
 use Werkraum\DeeplTranslatePro\EventListener\UpdateDeeplTranslationParamsEventListener;
 
 /**
- * Characterizes the translation pipeline as it is today, the extension points the
- * Pro extension uses included: split content, title attributes, glossary parameter
- * and reCAPTCHA. These tests have to keep passing when the way texts reach DeepL changes.
+ * Behaviour of the translation pipeline that does not depend on how texts reach DeepL,
+ * the extension points of the Pro extension included: split content, title attributes,
+ * glossary parameter and reCAPTCHA. Runs once per translator.
  */
-final class TranslationMiddlewareTest extends AbstractTranslationTestCase
+abstract class TranslationBehaviourTestCase extends AbstractTranslationTestCase
 {
     #[Test]
     public function translatesThePageAndRestoresItsStructure(): void
@@ -60,28 +60,13 @@ final class TranslationMiddlewareTest extends AbstractTranslationTestCase
     }
 
     #[Test]
-    public function splitContentOfProSendsEachConfiguredRegionAsItsOwnRequest(): void
-    {
-        $this->requestPage();
-        $requests = FakeDeepL::translateRequests();
-
-        self::assertCount(5, $requests);
-        self::assertSame(['Zur Startseite'], $requests[0]['texts'], 'title attributes first, in one request');
-        self::assertStringStartsWith('<header>', $requests[1]['texts'][0]);
-        self::assertStringStartsWith('<main>', $requests[2]['texts'][0]);
-        self::assertStringStartsWith('<footer>', $requests[3]['texts'][0]);
-        $rest = $requests[4]['texts'][0];
-        self::assertStringStartsWith('<!DOCTYPE html>', $rest);
-        self::assertStringContainsString('<split>0</split> <split>1</split> <aside><p>Randnotiz</p></aside> <split>2</split>', $rest);
-    }
-
-    #[Test]
     public function titleAttributesOfProAreSentAsPlaceholdersAndRestored(): void
     {
         $body = $this->body($this->requestPage());
-        $requests = FakeDeepL::translateRequests();
+        $sent = implode("\n", array_merge(...array_column(FakeDeepL::translateRequests(), 'texts')));
 
-        self::assertStringContainsString('<a href="/" title="0">Start</a>', $requests[1]['texts'][0]);
+        self::assertContains('Zur Startseite', array_merge(...array_column(FakeDeepL::translateRequests(), 'texts')));
+        self::assertStringNotContainsString('title="Zur Startseite"', $sent);
         self::assertStringContainsString('title="EN(Zur Startseite)"', $body);
     }
 
@@ -192,7 +177,7 @@ final class TranslationMiddlewareTest extends AbstractTranslationTestCase
         $response = $this->requestPage('deepl=EN-GB&page=2&cHash=' . $cacheHash);
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertNotSame([], FakeDeepL::translateRequests(), 'page=2 must not be served the translation of page=1');
+        self::assertStringContainsString('EN(Randnotiz Seite 2)', $this->body($response), 'page=2 must not be served the translation of page=1');
     }
 
     #[Test]

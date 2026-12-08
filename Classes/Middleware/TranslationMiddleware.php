@@ -37,12 +37,17 @@ use Werkraum\DeeplTranslate\Middleware\Event\CacheIdentifierEvent;
 use Werkraum\DeeplTranslate\Middleware\Event\IsTranslationAllowedEvent;
 use Werkraum\DeeplTranslate\Site\Entity\SiteLanguage as DeeplSiteLanguage;
 use Werkraum\DeeplTranslate\StringUtility;
+use Werkraum\DeeplTranslate\Translation\DirectTranslator;
+use Werkraum\DeeplTranslate\Translation\SegmentTranslator;
+use Werkraum\DeeplTranslate\Translation\TranslationJob;
+use Werkraum\DeeplTranslate\Translation\TranslationParameters;
+use Werkraum\DeeplTranslate\Translation\TranslationScope;
 
 class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
 {
     use LoggerAwareTrait;
 
-    private ?DeepL $deepL = null;
+    private const MAIN_CONTENT_JOB = 'mainContent';
 
     public function __construct(
         protected EventDispatcherInterface $eventDispatcher,
@@ -51,6 +56,8 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         private Context $context,
         protected DomDocumentService $domDocumentService,
         private CacheHashCalculator $cacheHashCalculator,
+        private DirectTranslator $directTranslator,
+        private SegmentTranslator $segmentTranslator,
     ) {
     }
 
@@ -114,11 +121,12 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $cacheIdentifier = $event->getCacheIdentifier();
 
             if (($translation = $this->cache->get($cacheIdentifier)) === false) {
-                $this->deepL = GeneralUtility::makeInstance(DeepL::class);
+                $deepL = GeneralUtility::makeInstance(DeepL::class);
 
                 $domDocument = $this->domDocumentService->fromStringContent($contents);
 
-                foreach ($this->processorChain->getProcessors() as $processor) {
+                $processors = $this->processorChain->getProcessors();
+                foreach ($processors as $processor) {
                     $processor->extractFromDocument($domDocument);
                 }
 
@@ -134,12 +142,14 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                     $mainContent = StringUtility::collapseWhitespace($mainContent);
                 }
 
-                // request translation
-                $supportsFormality = $this->deepL->supportsFormality($requestedLanguage);
+                /** @var BeforeTranslatingMainContentEvent $event */
+                $event = $this->eventDispatcher->dispatch(new BeforeTranslatingMainContentEvent($mainContent));
+                $mainContent = $event->getMainContent();
 
-                foreach ($this->processorChain->getProcessors() as $processor) {
+                // collect the texts of all processors and the remaining document, translate them together
+                $jobs = [];
+                foreach ($processors as $index => $processor) {
                     $toTranslate = $processor->getTextsForTranslation();
-
                     if (empty($toTranslate)) {
                         continue;
                     }
@@ -149,70 +159,25 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                             $toTranslate
                         );
                     }
-
-                    if ($processor->sendMultipleTranslationRequests()) {
-                        foreach ($toTranslate as $text) {
-                            $translation = $this->deepL->translate(
-                                $text,
-                                $language->getLocale()->getLanguageCode(),
-                                $requestedLanguage,
-                                $config['tag_handling'] ?? 'xml',
-                                $config['ignoreTags'],
-                                $supportsFormality ? $config['formality'] : '',
-                                $config['splitSentences'],
-                                $config['preserveFormatting'],
-                                $config['nonSplittingTags'],
-                                $config['outlineDetection'],
-                                $config['splittingTags'],
-                                '',
-                                $config['tag_handling_version'] ?? 'v1',
-                            );
-                            $translations []= $translation[0]['text'];
-                            unset($translation);
-                        }
-                    } else {
-                        $translations = $this->deepL->translate(
-                            $toTranslate,
-                            $language->getLocale()->getLanguageCode(),
-                            $requestedLanguage,
-                            $config['tag_handling'] ?? 'xml',
-                            $config['ignoreTags'],
-                            $supportsFormality ? $config['formality'] : '',
-                            $config['splitSentences'],
-                            $config['preserveFormatting'],
-                            $config['nonSplittingTags'],
-                            $config['outlineDetection'],
-                            $config['splittingTags'],
-                            '',
-                            $config['tag_handling_version'] ?? 'v1',
-                        );
-
-                        $translations = \array_map(static fn ($i) => $i['text'], $translations);
-                    }
-                    $processor->setTranslations($translations);
-                    unset($translations);
+                    $jobs[$index] = new TranslationJob($toTranslate, $processor->sendMultipleTranslationRequests());
                 }
+                $jobs[self::MAIN_CONTENT_JOB] = new TranslationJob([$mainContent], true);
 
-                /** @var BeforeTranslatingMainContentEvent $event */
-                $event = $this->eventDispatcher->dispatch(new BeforeTranslatingMainContentEvent($mainContent));
-                $mainContent = $event->getMainContent();
-
-                $mainTranslation = $this->deepL->translate(
-                    $mainContent,
+                $parameters = TranslationParameters::fromConfiguration(
+                    $config,
                     $language->getLocale()->getLanguageCode(),
                     $requestedLanguage,
-                    $config['tag_handling'] ?? 'xml',
-                    $config['ignoreTags'],
-                    $supportsFormality ? $config['formality'] : '',
-                    $config['splitSentences'],
-                    $config['preserveFormatting'],
-                    $config['nonSplittingTags'],
-                    $config['outlineDetection'],
-                    $config['splittingTags'],
-                    '',
-                    $config['tag_handling_version'] ?? 'v1',
+                    $deepL->supportsFormality($requestedLanguage)
                 );
-                $mainTranslation = $mainTranslation[0]['text'];
+                $translator = (bool)($config['translationMemory'] ?? false) ? $this->segmentTranslator : $this->directTranslator;
+                $results = $translator->translate($jobs, $parameters, new TranslationScope((int)$pageArguments?->getPageId()));
+
+                foreach ($processors as $index => $processor) {
+                    if (isset($jobs[$index])) {
+                        $processor->setTranslations($results[$index] ?? []);
+                    }
+                }
+                $mainTranslation = (string)($results[self::MAIN_CONTENT_JOB][0] ?? '');
 
                 // build the translated response
                 $translatedDocument = $this->domDocumentService->fromStringContent($mainTranslation);

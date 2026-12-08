@@ -24,8 +24,9 @@ use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
  * in behaviour or in cost and has to be reviewed. Rewrite the snapshots with
  * UPDATE_SNAPSHOTS=1 after such a review.
  */
-final class DemoPageSnapshotTest extends AbstractTranslationTestCase
+class DemoPageSnapshotTest extends AbstractTranslationTestCase
 {
+    protected const SNAPSHOT_PREFIX = 'home.EN-GB';
     private const SNAPSHOTS = __DIR__ . '/../Fixtures/Snapshots/';
 
     protected function fixtureConstants(): string
@@ -38,7 +39,7 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
     {
         $body = $this->body($this->requestPage());
 
-        $this->assertSnapshot('home.EN-GB.html', $body, self::reserialize(...));
+        $this->assertSnapshot(static::SNAPSHOT_PREFIX . '.html', $body, self::reserialize(...));
     }
 
     #[Test]
@@ -47,18 +48,34 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
         $this->requestPage();
 
         $sent = [];
-        $billed = 0;
         foreach (FakeDeepL::translateRequests() as $index => $request) {
             foreach ($request['texts'] as $text) {
                 $text = self::normalizeSerialization($text);
-                $length = mb_strlen(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5));
-                $billed += $length;
-                $sent[] = sprintf("### request %d, %d characters\n%s", $index, $length, $text);
+                $sent[] = sprintf("### request %d, %d characters\n%s", $index, self::billedLength($text), $text);
             }
         }
-        $sent[] = sprintf('### billed characters (text without tags): %d', $billed);
+        $sent[] = sprintf('### billed characters (text without tags): %d', self::billedCharacters());
 
-        $this->assertSnapshot('home.EN-GB.requests.txt', implode("\n", $sent) . "\n", self::reserializeTexts(...));
+        $this->assertSnapshot(static::SNAPSHOT_PREFIX . '.requests.txt', implode("\n", $sent) . "\n", self::reserializeTexts(...));
+    }
+
+    /**
+     * DeepL bills the text including whitespace, tags are free.
+     */
+    protected static function billedLength(string $text): int
+    {
+        return mb_strlen(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5));
+    }
+
+    protected static function billedCharacters(): int
+    {
+        $billed = 0;
+        foreach (FakeDeepL::translateRequests() as $request) {
+            foreach ($request['texts'] as $text) {
+                $billed += self::billedLength(self::normalizeSerialization($text));
+            }
+        }
+        return $billed;
     }
 
     /**
@@ -84,7 +101,7 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
         return implode('', $parts);
     }
 
-    private function assertSnapshot(string $name, string $actual, callable $canonicalize): void
+    protected function assertSnapshot(string $name, string $actual, callable $canonicalize): void
     {
         $file = self::SNAPSHOTS . $name;
         if (getenv('UPDATE_SNAPSHOTS')) {

@@ -20,6 +20,7 @@ use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
+use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\HtmlFixtureRenderer;
 use Werkraum\DeeplTranslatePro\EventListener\UpdateDeeplTranslationParamsEventListener;
 
 /**
@@ -66,6 +67,7 @@ abstract class AbstractTranslationTestCase extends FunctionalTestCase
     {
         parent::setUp();
         FakeDeepL::reset();
+        HtmlFixtureRenderer::$replacements = [];
         // Pro asks the DeepL glossary API for a matching glossary once per language pair and process
         UpdateDeeplTranslationParamsEventListener::$cache = ['de' => ['EN-GB' => '', 'FR' => '']];
         $this->importCSVDataSet(self::FIXTURES . 'pages.csv');

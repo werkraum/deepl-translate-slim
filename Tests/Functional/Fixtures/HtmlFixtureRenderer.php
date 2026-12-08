@@ -21,6 +21,13 @@ use TYPO3\CMS\Core\Attribute\AsAllowedCallable;
  */
 final class HtmlFixtureRenderer
 {
+    /**
+     * Text replacements applied to the fixture, so a test can change content between requests.
+     *
+     * @var array<string, string>
+     */
+    public static array $replacements = [];
+
     #[AsAllowedCallable]
     public function render(string $content, array $conf): string
     {
@@ -28,6 +35,12 @@ final class HtmlFixtureRenderer
         if (!is_file($file)) {
             throw new \RuntimeException('Fixture HTML file "' . $file . '" not found', 1765200000);
         }
-        return (string)file_get_contents($file);
+        $replacements = self::$replacements;
+        $page = $GLOBALS['TYPO3_REQUEST']?->getQueryParams()['page'] ?? null;
+        if (is_string($page)) {
+            // A paginated list shows different content on every page
+            $replacements['<p>Randnotiz</p>'] = '<p>Randnotiz Seite ' . htmlspecialchars($page) . '</p>';
+        }
+        return strtr((string)file_get_contents($file), $replacements);
     }
 }
