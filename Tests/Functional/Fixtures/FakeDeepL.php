@@ -55,7 +55,7 @@ class FakeDeepL extends DeepL
         }
         $parts = preg_split('#(<!--.*?-->|<[^>]*>)#s', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
         foreach ($parts as $index => $part) {
-            if ($index % 2 === 0 && preg_match('/\p{L}/u', $part)) {
+            if ($index % 2 === 0 && preg_match('/\p{L}/u', html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
                 $parts[$index] = preg_replace('/^(\s*)(.*?)(\s*)$/su', '$1EN($2)$3', $part);
             }
         }
