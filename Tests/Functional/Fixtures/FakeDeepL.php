@@ -30,9 +30,17 @@ class FakeDeepL extends DeepL
      */
     public static array $requests = [];
 
+    /**
+     * Replaces the fake translation, e.g. to return the damaged markup DeepL sometimes returns.
+     *
+     * @var (\Closure(string): string)|null
+     */
+    public static ?\Closure $translation = null;
+
     public static function reset(): void
     {
         self::$requests = [];
+        self::$translation = null;
     }
 
     /**
@@ -90,7 +98,10 @@ class FakeDeepL extends DeepL
             $ignoreTags = array_filter(explode(',', $params['ignore_tags'] ?? ''));
             return [
                 'translations' => array_map(
-                    static fn (string $text): array => ['detected_source_language' => 'DE', 'text' => self::fakeTranslate($text, $ignoreTags)],
+                    static fn (string $text): array => [
+                        'detected_source_language' => 'DE',
+                        'text' => self::$translation !== null ? (self::$translation)($text) : self::fakeTranslate($text, $ignoreTags),
+                    ],
                     $texts
                 ),
             ];

@@ -185,6 +185,10 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                 foreach (\array_reverse($this->processorChain->getProcessors()) as $processor) {
                     $processor->embedInDocument($translatedDocument);
                 }
+                // a translation that lost the structure of the page must not be cached
+                if ($translatedDocument->getElementsByTagName('head')->length === 0 || $translatedDocument->getElementsByTagName('body')->length === 0) {
+                    throw new \RuntimeException('The translation of page ' . $pageArguments->getPageId() . ' into ' . $requestedLanguage . ' has no head or body', 1765300000);
+                }
 
                 $translation = $translatedDocument->saveHTML();
                 unset($translatedDocument);
@@ -270,7 +274,7 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $body = new Stream('php://temp', 'rw');
             $body->write($translatedDoc->saveHTML());
             $response = $response->withBody($body);
-        } catch (\Exception $exception) {
+        } catch (\Throwable $exception) {
             if ($response instanceof ResponseInterface) {
                 $this->logger->critical($exception->getMessage(), [
                     'content-length' => (string)$response->getBody()->getSize(),

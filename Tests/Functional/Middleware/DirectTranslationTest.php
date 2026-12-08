@@ -36,4 +36,19 @@ final class DirectTranslationTest extends TranslationBehaviourTestCase
         self::assertStringStartsWith('<!DOCTYPE html>', $rest);
         self::assertStringContainsString('<split>0</split> <split>1</split> <aside><p>Randnotiz</p></aside> <split>2</split>', $rest);
     }
+
+    #[Test]
+    public function aDamagedTranslationFallsBackToTheUntranslatedPage(): void
+    {
+        // DeepL may return markup the translated document can not be rebuilt from
+        FakeDeepL::$translation = static fn (string $text): string => '<p>kaputt</p>';
+
+        $response = $this->requestPage();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('<h1>Willkommen</h1>', $this->body($response));
+
+        FakeDeepL::reset();
+        self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $this->body($this->requestPage()), 'the damaged translation is not cached');
+    }
 }
