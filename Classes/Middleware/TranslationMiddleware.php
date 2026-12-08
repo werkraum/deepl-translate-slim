@@ -108,7 +108,7 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $cacheIdentifier = $event->getCacheIdentifier();
 
             if (($translation = $this->cache->get($cacheIdentifier)) === false) {
-                $this->deepL = new DeepL();
+                $this->deepL = GeneralUtility::makeInstance(DeepL::class);
 
                 $domDocument = $this->domDocumentService->fromStringContent($contents);
 

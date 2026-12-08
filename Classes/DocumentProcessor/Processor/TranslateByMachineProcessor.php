@@ -14,6 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Http\ServerRequestFactory;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\View\ViewFactoryData;
 use TYPO3\CMS\Core\View\ViewFactoryInterface;
 use TYPO3\CMS\Fluid\View\FluidViewAdapter;
@@ -48,7 +49,7 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
             $language = $originalLanguage;
         }
 
-        $deepL = new DeepL();
+        $deepL = GeneralUtility::makeInstance(DeepL::class);
         $currentUri = $request->getUri();
 
         $translatedByMachineText = (string)$site->getConfiguration()['deepl_translated_by_machine'];
