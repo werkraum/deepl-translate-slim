@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of TYPO3 CMS-based extension "wr_deepl_translate" by werkraum.
+ *
+ *  It is free software; you can redistribute it and/or modify it under
+ *  the terms of the GNU General Public License, either version 2
+ *  of the License, or any later version.
+ *
+ */
+
+namespace Werkraum\DeeplTranslate\Tests\Functional\Middleware;
+
+use Psr\Http\Message\ResponseInterface;
+use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Configuration\SiteWriter;
+use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+use Werkraum\DeeplTranslate\DeepL\DeepL;
+use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
+use Werkraum\DeeplTranslatePro\EventListener\UpdateDeeplTranslationParamsEventListener;
+
+/**
+ * Renders a fixture page through the frontend and the DeepL translation middleware,
+ * with the Pro extension loaded and the DeepL HTTP layer replaced by FakeDeepL.
+ */
+abstract class AbstractTranslationTestCase extends FunctionalTestCase
+{
+    protected const FIXTURES = __DIR__ . '/../Fixtures/';
+
+    protected array $coreExtensionsToLoad = ['frontend', 'backend', 'extbase', 'fluid'];
+
+    protected array $testExtensionsToLoad = [
+        'werkraum/deepl-translate-slim',
+        'werkraum/deepl-translate',
+    ];
+
+    protected array $configurationToUseInTestInstance = [
+        'EXTENSIONS' => [
+            'wr_deepl_translate' => [
+                'authenticationKey' => 'fake-key:fx',
+                'host' => 'api-free.deepl.com',
+                'tag_handling' => 'html',
+                'tag_handling_version' => 'v2',
+                'ignoreTags' => 'script,style,img,audio,video',
+                'formality' => 'default',
+                'splitSentences' => 'nonewlines',
+                'preserveFormatting' => '0',
+                'nonSplittingTags' => '',
+                'outlineDetection' => '1',
+                'splittingTags' => '',
+                'clearCache' => '0',
+                'collapseWhitespace' => '1',
+            ],
+        ],
+        'SYS' => [
+            'Objects' => [
+                DeepL::class => ['className' => FakeDeepL::class],
+            ],
+        ],
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        FakeDeepL::reset();
+        // Pro asks the DeepL glossary API for a matching glossary once per language pair and process
+        UpdateDeeplTranslationParamsEventListener::$cache = ['de' => ['EN-GB' => '', 'FR' => '']];
+        $this->importCSVDataSet(self::FIXTURES . 'pages.csv');
+        $this->writeSiteConfiguration();
+        $this->setUpFrontendRootPage(1, [
+            'setup' => ['EXT:wr_deepl_translate/Tests/Functional/Fixtures/setup.typoscript'],
+            'constants' => ['EXT:wr_deepl_translate/Tests/Functional/Fixtures/' . $this->fixtureConstants()],
+        ]);
+    }
+
+    protected function fixtureConstants(): string
+    {
+        return 'page.constants.typoscript';
+    }
+
+    protected function writeSiteConfiguration(array $override = []): void
+    {
+        $configuration = array_replace([
+            'rootPageId' => 1,
+            'base' => 'https://website.local/',
+            'languages' => [
+                [
+                    'languageId' => 0,
+                    'title' => 'Deutsch',
+                    'navigationTitle' => 'Deutsch',
+                    'enabled' => true,
+                    'base' => '/',
+                    'locale' => 'de_DE.UTF-8',
+                    'flag' => 'de',
+                    'hreflang' => 'de-DE',
+                ],
+            ],
+            'default_deepl_source_language' => 0,
+            'default_deepl_allowed_languages' => 'EN-GB,FR',
+            'deepl_exclude_elements_by_selector' => '.notranslate',
+            'deepl_split_content_by_selectors' => 'header,main,footer',
+            'deepl_replace_links' => true,
+            'deepl_replace_links_attribute' => 'hreflang',
+            'deepl_hreflang' => false,
+            'deepl_recaptcha' => false,
+            'deepl_recaptcha_redirect_to_page' => 't3://page?uid=2',
+            'deepl_translated_by_machine' => '',
+            'deepl_translate_translated_by_machine' => false,
+            'deepl_translated_by_machine_target' => '',
+        ], $override);
+        $this->get(SiteWriter::class)->write('website', $configuration);
+        $this->get(CacheManager::class)->flushCaches();
+    }
+
+    protected function requestPage(string $query = 'deepl=EN-GB', int $pageId = 1): ResponseInterface
+    {
+        $uri = 'https://website.local/' . ($pageId === 1 ? '' : 'captcha') . ($query !== '' ? '?' . $query : '');
+        return $this->executeFrontendSubRequest(new InternalRequest($uri));
+    }
+
+    protected function body(ResponseInterface $response): string
+    {
+        $body = $response->getBody();
+        $body->rewind();
+        return $body->getContents();
+    }
+}

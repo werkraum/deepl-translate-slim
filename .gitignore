@@ -14,3 +14,9 @@
 ehthumbs.db
 Thumbs.db
 
+
+/vendor/
+/.Build/
+/composer.lock
+/.phpunit.cache/
+/var/
