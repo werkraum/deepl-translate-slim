@@ -38,7 +38,7 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
     {
         $body = $this->body($this->requestPage());
 
-        $this->assertSnapshot('home.EN-GB.html', $body);
+        $this->assertSnapshot('home.EN-GB.html', $body, self::reserialize(...));
     }
 
     #[Test]
@@ -58,10 +58,33 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
         }
         $sent[] = sprintf('### billed characters (text without tags): %d', $billed);
 
-        $this->assertSnapshot('home.EN-GB.requests.txt', implode("\n", $sent) . "\n");
+        $this->assertSnapshot('home.EN-GB.requests.txt', implode("\n", $sent) . "\n", self::reserializeTexts(...));
     }
 
-    private function assertSnapshot(string $name, string $actual): void
+    /**
+     * Snapshots are written by the libxml of one machine and compared on another.
+     * Both sides are parsed and serialized again by the libxml at hand before they
+     * are compared, so a different serialization of the same markup is no change.
+     */
+    private static function reserialize(string $html): string
+    {
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        return self::normalizeSerialization((string)$document->saveHTML());
+    }
+
+    private static function reserializeTexts(string $snapshot): string
+    {
+        $parts = preg_split('/^(### .*)$/m', $snapshot, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+        foreach ($parts as $index => $part) {
+            if ($index % 2 === 0 && trim($part) !== '') {
+                $parts[$index] = "\n" . self::reserialize(trim($part, "\n")) . "\n";
+            }
+        }
+        return implode('', $parts);
+    }
+
+    private function assertSnapshot(string $name, string $actual, callable $canonicalize): void
     {
         $file = self::SNAPSHOTS . $name;
         if (getenv('UPDATE_SNAPSHOTS')) {
@@ -71,6 +94,6 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
             file_put_contents($file, $actual);
         }
         self::assertFileExists($file, 'Snapshot missing, create it with UPDATE_SNAPSHOTS=1');
-        self::assertSame(file_get_contents($file), $actual);
+        self::assertSame($canonicalize((string)file_get_contents($file)), $canonicalize($actual));
     }
 }
