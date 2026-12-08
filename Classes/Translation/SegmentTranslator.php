@@ -83,6 +83,8 @@ final class SegmentTranslator implements TranslatorInterface
                     'target_lang' => $parameters->targetLanguage,
                     'source_text' => $missing[$hash]->source,
                     'translation' => $new[$hash],
+                    // what DeepL billed: the text including whitespace, without tags
+                    'characters' => \mb_strlen(\html_entity_decode(\strip_tags($missing[$hash]->source), \ENT_QUOTES | \ENT_HTML5, 'UTF-8')),
                 ],
                 \array_keys($new)
             ), $now);

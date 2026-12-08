@@ -8,6 +8,7 @@ CREATE TABLE tx_deepl_segment (
 	target_lang varchar(35) DEFAULT '' NOT NULL,
 	source_text mediumtext,
 	translation mediumtext,
+	characters int(11) unsigned DEFAULT '0' NOT NULL,
 	crdate int(11) unsigned DEFAULT '0' NOT NULL,
 	last_used int(11) unsigned DEFAULT '0' NOT NULL,
 	hits int(11) unsigned DEFAULT '0' NOT NULL,
