@@ -27,6 +27,7 @@ use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use TYPO3\CMS\Frontend\Page\CacheHashCalculator;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorChain;
 use Werkraum\DeeplTranslate\Dom\DomDocumentService;
@@ -36,12 +37,18 @@ use Werkraum\DeeplTranslate\Middleware\Event\CacheIdentifierEvent;
 use Werkraum\DeeplTranslate\Middleware\Event\IsTranslationAllowedEvent;
 use Werkraum\DeeplTranslate\Site\Entity\SiteLanguage as DeeplSiteLanguage;
 use Werkraum\DeeplTranslate\StringUtility;
+use Werkraum\DeeplTranslate\Translation\DirectTranslator;
+use Werkraum\DeeplTranslate\Translation\Segment\SegmentRepository;
+use Werkraum\DeeplTranslate\Translation\SegmentTranslator;
+use Werkraum\DeeplTranslate\Translation\TranslationJob;
+use Werkraum\DeeplTranslate\Translation\TranslationParameters;
+use Werkraum\DeeplTranslate\Translation\TranslationScope;
 
 class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
 {
     use LoggerAwareTrait;
 
-    private ?DeepL $deepL = null;
+    private const MAIN_CONTENT_JOB = 'mainContent';
 
     public function __construct(
         protected EventDispatcherInterface $eventDispatcher,
@@ -49,6 +56,10 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         protected FrontendInterface $cache,
         private Context $context,
         protected DomDocumentService $domDocumentService,
+        private CacheHashCalculator $cacheHashCalculator,
+        private DirectTranslator $directTranslator,
+        private SegmentTranslator $segmentTranslator,
+        private SegmentRepository $segmentRepository,
     ) {
     }
 
@@ -100,6 +111,10 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $cacheIdentifier = md5((string)(clone $subRequest->getUri())
                 ->withQuery('')
                 ->withFragment(''));
+            $cacheVariant = $this->getCacheVariant($subRequest, $pageArguments);
+            if ($cacheVariant !== '') {
+                $cacheIdentifier = md5($cacheIdentifier . $cacheVariant);
+            }
 
             $cacheIdentifier = md5($cacheIdentifier . $requestedLanguage . $targetSourceLanguage);
 
@@ -107,12 +122,28 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $event = $this->eventDispatcher->dispatch(new CacheIdentifierEvent($subRequest, $cacheIdentifier));
             $cacheIdentifier = $event->getCacheIdentifier();
 
-            if (($translation = $this->cache->get($cacheIdentifier)) === false) {
-                $this->deepL = new DeepL();
+            $tags = [
+                "deeplPageId_{$pageArguments->getPageId()}", // flush by page id
+                "deeplPage_{$pageArguments->getPageId()}_{$requestedLanguage}", // used for cache overview
+                'deepl_translations', // flush all
+            ];
+            // with translation memory a changed page is cheap to translate again: only changed
+            // text costs, so the cached translation is valid only for the page it was made from
+            $translationMemory = (bool)($config['translationMemory'] ?? true);
+            if ($translationMemory && !$this->segmentRepository->isAvailable()) {
+                // until the database analyzer created the tables after an update, translate as before
+                $translationMemory = false;
+                $this->logger->warning('The translation memory is enabled, but its tables do not exist. Create them in Admin Tools > Maintenance > Analyze Database Structure.');
+            }
+            $sourceHash = $translationMemory ? \hash('xxh128', $contents) : null;
+
+            if (($translation = $this->getCachedTranslation($cacheIdentifier, $sourceHash, $tags)) === null) {
+                $deepL = GeneralUtility::makeInstance(DeepL::class);
 
                 $domDocument = $this->domDocumentService->fromStringContent($contents);
 
-                foreach ($this->processorChain->getProcessors() as $processor) {
+                $processors = $this->processorChain->getProcessors();
+                foreach ($processors as $processor) {
                     $processor->extractFromDocument($domDocument);
                 }
 
@@ -128,12 +159,14 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                     $mainContent = StringUtility::collapseWhitespace($mainContent);
                 }
 
-                // request translation
-                $supportsFormality = $this->deepL->supportsFormality($requestedLanguage);
+                /** @var BeforeTranslatingMainContentEvent $event */
+                $event = $this->eventDispatcher->dispatch(new BeforeTranslatingMainContentEvent($mainContent));
+                $mainContent = $event->getMainContent();
 
-                foreach ($this->processorChain->getProcessors() as $processor) {
+                // collect the texts of all processors and the remaining document, translate them together
+                $jobs = [];
+                foreach ($processors as $index => $processor) {
                     $toTranslate = $processor->getTextsForTranslation();
-
                     if (empty($toTranslate)) {
                         continue;
                     }
@@ -143,70 +176,25 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                             $toTranslate
                         );
                     }
-
-                    if ($processor->sendMultipleTranslationRequests()) {
-                        foreach ($toTranslate as $text) {
-                            $translation = $this->deepL->translate(
-                                $text,
-                                $language->getLocale()->getLanguageCode(),
-                                $requestedLanguage,
-                                $config['tag_handling'] ?? 'xml',
-                                $config['ignoreTags'],
-                                $supportsFormality ? $config['formality'] : '',
-                                $config['splitSentences'],
-                                $config['preserveFormatting'],
-                                $config['nonSplittingTags'],
-                                $config['outlineDetection'],
-                                $config['splittingTags'],
-                                '',
-                                $config['tag_handling_version'] ?? 'v1',
-                            );
-                            $translations []= $translation[0]['text'];
-                            unset($translation);
-                        }
-                    } else {
-                        $translations = $this->deepL->translate(
-                            $toTranslate,
-                            $language->getLocale()->getLanguageCode(),
-                            $requestedLanguage,
-                            $config['tag_handling'] ?? 'xml',
-                            $config['ignoreTags'],
-                            $supportsFormality ? $config['formality'] : '',
-                            $config['splitSentences'],
-                            $config['preserveFormatting'],
-                            $config['nonSplittingTags'],
-                            $config['outlineDetection'],
-                            $config['splittingTags'],
-                            '',
-                            $config['tag_handling_version'] ?? 'v1',
-                        );
-
-                        $translations = \array_map(static fn ($i) => $i['text'], $translations);
-                    }
-                    $processor->setTranslations($translations);
-                    unset($translations);
+                    $jobs[$index] = new TranslationJob($toTranslate, $processor->sendMultipleTranslationRequests());
                 }
+                $jobs[self::MAIN_CONTENT_JOB] = new TranslationJob([$mainContent], true);
 
-                /** @var BeforeTranslatingMainContentEvent $event */
-                $event = $this->eventDispatcher->dispatch(new BeforeTranslatingMainContentEvent($mainContent));
-                $mainContent = $event->getMainContent();
-
-                $mainTranslation = $this->deepL->translate(
-                    $mainContent,
+                $parameters = TranslationParameters::fromConfiguration(
+                    $config,
                     $language->getLocale()->getLanguageCode(),
                     $requestedLanguage,
-                    $config['tag_handling'] ?? 'xml',
-                    $config['ignoreTags'],
-                    $supportsFormality ? $config['formality'] : '',
-                    $config['splitSentences'],
-                    $config['preserveFormatting'],
-                    $config['nonSplittingTags'],
-                    $config['outlineDetection'],
-                    $config['splittingTags'],
-                    '',
-                    $config['tag_handling_version'] ?? 'v1',
+                    $deepL->supportsFormality($requestedLanguage)
                 );
-                $mainTranslation = $mainTranslation[0]['text'];
+                $translator = $translationMemory ? $this->segmentTranslator : $this->directTranslator;
+                $results = $translator->translate($jobs, $parameters, new TranslationScope((int)$pageArguments?->getPageId()));
+
+                foreach ($processors as $index => $processor) {
+                    if (isset($jobs[$index])) {
+                        $processor->setTranslations($results[$index] ?? []);
+                    }
+                }
+                $mainTranslation = (string)($results[self::MAIN_CONTENT_JOB][0] ?? '');
 
                 // build the translated response
                 $translatedDocument = $this->domDocumentService->fromStringContent($mainTranslation);
@@ -214,21 +202,19 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                 foreach (\array_reverse($this->processorChain->getProcessors()) as $processor) {
                     $processor->embedInDocument($translatedDocument);
                 }
+                // a translation that lost the structure of the page must not be cached
+                if ($translatedDocument->getElementsByTagName('head')->length === 0 || $translatedDocument->getElementsByTagName('body')->length === 0) {
+                    throw new \RuntimeException('The translation of page ' . $pageArguments->getPageId() . ' into ' . $requestedLanguage . ' has no head or body', 1765300000);
+                }
 
                 $translation = $translatedDocument->saveHTML();
                 unset($translatedDocument);
                 // put result into cache
-                $tags = [
-                    "deeplPageId_{$pageArguments->getPageId()}", // flush by page id
-                    "deeplPage_{$pageArguments->getPageId()}_{$requestedLanguage}", // used for cache overview
-                    'deepl_translations', // flush all
-                ];
-
                 /** @var BeforeSettingTranslationIntoCacheEvent $event */
                 $event = $this->eventDispatcher->dispatch(new BeforeSettingTranslationIntoCacheEvent($translation, $tags, $cacheIdentifier));
                 $this->cache->set(
                     $event->getCacheIdentifier(),
-                    $event->getText(),
+                    $sourceHash === null ? $event->getText() : ['source' => $sourceHash, 'translation' => $event->getText()],
                     $event->getTags()
                 );
             }
@@ -299,7 +285,7 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
             $body = new Stream('php://temp', 'rw');
             $body->write($translatedDoc->saveHTML());
             $response = $response->withBody($body);
-        } catch (\Exception $exception) {
+        } catch (\Throwable $exception) {
             if ($response instanceof ResponseInterface) {
                 $this->logger->critical($exception->getMessage(), [
                     'content-length' => (string)$response->getBody()->getSize(),
@@ -324,5 +310,51 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
         }
 
         return $response;
+    }
+
+    /**
+     * The cached translation of the page, or null if there is none or it was made from
+     * other content than $sourceHash. Without a $sourceHash every cached translation is valid.
+     *
+     * An entry written before translations were tied to their source is taken as made from
+     * the current page, as it was before, so an update does not translate every page again.
+     *
+     * @param list<string> $tags
+     */
+    private function getCachedTranslation(string $cacheIdentifier, ?string $sourceHash, array $tags): ?string
+    {
+        $entry = $this->cache->get($cacheIdentifier);
+        if (\is_string($entry)) {
+            if ($sourceHash !== null) {
+                $this->cache->set($cacheIdentifier, ['source' => $sourceHash, 'translation' => $entry], $tags);
+            }
+            return $entry;
+        }
+        if (!\is_array($entry) || !\is_string($entry['translation'] ?? null)) {
+            return null;
+        }
+        if ($sourceHash !== null && ($entry['source'] ?? null) !== $sourceHash) {
+            return null;
+        }
+        return $entry['translation'];
+    }
+
+    /**
+     * Query arguments and the page type that select different content of the same URL.
+     *
+     * Only arguments relevant for the cHash count, the same TYPO3 uses for its page cache,
+     * so tracking parameters such as utm_source or the deepl argument itself do not split
+     * the cache. A request without such arguments keeps the identifier it had before.
+     */
+    private function getCacheVariant(ServerRequestInterface $request, ?PageArguments $pageArguments): string
+    {
+        $pageId = $pageArguments?->getPageId() ?? 0;
+        $relevantParameters = $this->cacheHashCalculator->getRelevantParameters('id=' . $pageId . '&' . $request->getUri()->getQuery());
+        unset($relevantParameters['id']);
+        $pageType = $pageArguments?->getPageType() ?? '0';
+        if ($relevantParameters === [] && ($pageType === '' || $pageType === '0')) {
+            return '';
+        }
+        return \json_encode(['type' => $pageType, 'arguments' => $relevantParameters], \JSON_THROW_ON_ERROR);
     }
 }

@@ -1,0 +1,5 @@
+config.disableAllHeaderCode = 1
+page = PAGE
+page.10 = USER
+page.10.userFunc = Werkraum\DeeplTranslate\Tests\Functional\Fixtures\HtmlFixtureRenderer->render
+page.10.file = {$fixtureFile}

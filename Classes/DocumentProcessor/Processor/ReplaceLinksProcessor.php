@@ -43,10 +43,10 @@ class ReplaceLinksProcessor implements DocumentProcessorInterface
         $site = $request->getAttribute('site', null);
         $requestedLanguage = strtoupper(trim((string) ($request->getParsedBody()['deepl'] ?? $request->getQueryParams()['deepl'] ?? null)));
 
-        $replaceLinks = (bool)$site->getConfiguration()['deepl_replace_links'];
+        $replaceLinks = (bool)($site->getConfiguration()['deepl_replace_links'] ?? false);
         if ($replaceLinks) {
             $xpath = new \DOMXPath($document);
-            $attributesToIgnore = GeneralUtility::trimExplode(',', (string)$site->getConfiguration()['deepl_replace_links_attribute']);
+            $attributesToIgnore = GeneralUtility::trimExplode(',', (string)($site->getConfiguration()['deepl_replace_links_attribute'] ?? ''));
 
             $baseHost = $site->getBase()->getHost();
 

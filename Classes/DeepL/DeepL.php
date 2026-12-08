@@ -159,7 +159,8 @@ class DeepL implements LoggerAwareInterface, SingletonInterface
         int $outlineDetection = 1,
         string $splittingTags = '',
         string $glossaryId = '',
-        string $tagHandlingVersion = 'v1'
+        string $tagHandlingVersion = 'v1',
+        string $context = ''
     ): array {
         $params = [
             'text' => $text,
@@ -175,6 +176,7 @@ class DeepL implements LoggerAwareInterface, SingletonInterface
             'outline_detection' => $outlineDetection,
             'glossary_id' => $glossaryId,
             'tag_handling_version' => $tagHandlingVersion,
+            'context' => $context,
         ];
 
         $event = $this->eventDispatcher->dispatch(new UpdateDeeplTranslationParamsEvent($params));

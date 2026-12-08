@@ -1,0 +1,62 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, typo3-13-14, 'feature/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: TYPO3 ${{ matrix.typo3 }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+        typo3: ['^13.4', '^14.3']
+    env:
+      COMPOSER_ROOT_VERSION: 2.1.x-dev
+      typo3DatabaseDriver: pdo_sqlite
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mbstring, dom, curl, pdo_sqlite
+          coverage: none
+
+      # The Pro extension (werkraum/deepl-translate) is a private dev dependency on GitLab
+      - uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.GITLAB_DEPLOY_KEY }}
+      # pinned host key instead of trusting whatever ssh-keyscan returns
+      - run: echo "gitlab.werkraum.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOSKao0AJccit1z5VoEvTBAPrb7WMBj7tLaoYHJD61Q0" >> ~/.ssh/known_hosts
+
+      - name: Install dependencies
+        run: |
+          composer require --no-update --no-interaction "typo3/cms-core:${{ matrix.typo3 }}"
+          composer update --no-interaction --no-progress --prefer-dist
+
+      - run: composer test:unit 2>&1 | tee unit.log; exit ${PIPESTATUS[0]}
+        shell: bash
+      - run: composer test:functional 2>&1 | tee functional.log; exit ${PIPESTATUS[0]}
+        shell: bash
+
+      # job logs need a login, annotations are public: report the PHPUnit failures there
+      - name: Report test failures as annotation
+        if: failure()
+        shell: bash
+        run: |
+          for log in unit.log functional.log; do
+            [ -f "$log" ] || continue
+            section=$(sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\)/,/^\(FAILURES\|ERRORS\)!/p' "$log" | head -c 60000)
+            [ -n "$section" ] || continue
+            section="${section//'%'/'%25'}"
+            section="${section//$'\r'/'%0D'}"
+            section="${section//$'\n'/'%0A'}"
+            echo "::error title=PHPUnit ${log%.log}::${section}"
+          done

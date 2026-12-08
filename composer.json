@@ -2,21 +2,24 @@
     "name": "werkraum/deepl-translate-slim",
     "description": "Translate all your pages on demand, without additional configuration. You do not need to set up more than one language in TYPO3. Enable Translation targets in your site configuration and display a language menu with our Menu Integration and you are ready to go.",
     "type": "typo3-cms-extension",
-	"homepage": "https://werkraum.net/typo3-deepl-integration",
-	"keywords": [
-		"translation",
-		"DeepL",
-		"ai",
-		"automation"
-	],
-	"license": ["GPL-2.0-or-later"],
+    "homepage": "https://werkraum.net/typo3-deepl-integration",
+    "keywords": [
+        "translation",
+        "DeepL",
+        "ai",
+        "automation"
+    ],
+    "license": [
+        "GPL-2.0-or-later"
+    ],
     "extra": {
         "typo3/cms": {
-			"Package": {
-				"serviceProvider": "\\Werkraum\\DeeplTranslate\\ServiceProvider",
-				"protected": true
-			},
-            "extension-key": "wr_deepl_translate"
+            "Package": {
+                "serviceProvider": "\\Werkraum\\DeeplTranslate\\ServiceProvider",
+                "protected": true
+            },
+            "extension-key": "wr_deepl_translate",
+            "web-dir": ".Build/public"
         }
     },
     "autoload": {
@@ -24,26 +27,57 @@
             "Werkraum\\DeeplTranslate\\": "Classes/"
         }
     },
-	"authors": [
-		{
-			"email": "info@werkraum.net",
-			"name": "werkraum Digitalmanufaktur GmbH",
-			"homepage": "https://werkraum.net",
-			"role": "Company"
-		},
-		{
-			"email": "lukas.niestroj@werkraum.net",
-			"name": "Lukas Niestroj",
-			"homepage": "https://werkraum.net",
-			"role": "Developer"
-		}
-	],
-	"require": {
-		"carica/phpcss": "^2.0",
-		"jaybizzle/crawler-detect": "^1.2",
-		"typo3/cms-core": "^13.4 || ^14.0",
-		"php": "^8.2",
-		"ext-curl": "*",
-		"ext-dom": "*"
-	}
+    "authors": [
+        {
+            "email": "info@werkraum.net",
+            "name": "werkraum Digitalmanufaktur GmbH",
+            "homepage": "https://werkraum.net",
+            "role": "Company"
+        },
+        {
+            "email": "lukas.niestroj@werkraum.net",
+            "name": "Lukas Niestroj",
+            "homepage": "https://werkraum.net",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "carica/phpcss": "^2.0",
+        "jaybizzle/crawler-detect": "^1.2",
+        "typo3/cms-core": "^13.4 || ^14.0",
+        "php": "^8.2",
+        "ext-curl": "*",
+        "ext-dom": "*"
+    },
+    "repositories": {
+        "deepl-translate": {
+            "type": "vcs",
+            "url": "git@gitlab.werkraum.net:werkraum/typo3-extensions/deepl_translate.git"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "typo3/class-alias-loader": true,
+            "typo3/cms-composer-installers": true
+        },
+        "bin-dir": ".Build/bin"
+    },
+    "require-dev": {
+        "typo3/testing-framework": "^8.2 || ^9.7",
+        "typo3/cms-backend": "^13.4 || ^14.3",
+        "typo3/cms-extbase": "^13.4 || ^14.3",
+        "typo3/cms-fluid": "^13.4 || ^14.3",
+        "typo3/cms-frontend": "^13.4 || ^14.3",
+        "werkraum/deepl-translate": "^2.0",
+        "typo3/cms-info": "^13.4 || ^14.3"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Werkraum\\DeeplTranslate\\Tests\\": "Tests/"
+        }
+    },
+    "scripts": {
+        "test:unit": "phpunit -c Build/UnitTests.xml",
+        "test:functional": "phpunit -c Build/FunctionalTests.xml"
+    }
 }

@@ -24,6 +24,33 @@
 
 <f:section name="Content">
 
+    <f:if condition="{memoryStatistics}">
+        <h2><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.title" /></h2>
+        <p><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.description" /></p>
+        <div class="table-fit">
+            <table class="table table-striped table-hover" id="deepl-translation-memory">
+                <thead>
+                    <tr>
+                        <th><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.language" /></th>
+                        <th class="text-end"><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.segments" /></th>
+                        <th class="text-end"><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.characters" /></th>
+                        <th class="text-end"><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.reused" /></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <f:for each="{memoryStatistics}" as="statistics" key="language">
+                        <tr>
+                            <td>{language}</td>
+                            <td class="text-end"><f:format.number decimals="0">{statistics.segments}</f:format.number></td>
+                            <td class="text-end"><f:format.number decimals="0">{statistics.characters}</f:format.number></td>
+                            <td class="text-end"><f:format.number decimals="0">{statistics.reused}</f:format.number></td>
+                        </tr>
+                    </f:for>
+                </tbody>
+            </table>
+        </div>
+    </f:if>
+
     <f:if condition="{accessContent}">
         <f:then>
             <h1><f:translate key="LLL:EXT:info/Resources/Private/Language/locallang_webinfo.xlf:lang_title" /></h1>
