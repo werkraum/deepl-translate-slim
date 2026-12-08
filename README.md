@@ -42,7 +42,7 @@ You have to provide an ``authenticationKey``. Make sure to set the API Type to *
 | outlineDetection   | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
 | splittingTags      | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
 | clearCache         | See [Caching](#Caching)                                                                                                                                        |
-| translationMemory  | See [Caching](#Caching)                                                                                                                                        |
+| translationMemory  | See [Translation memory](#translation-memory)                                                                                                                  |
 
 ## Site Configuration Values
 
@@ -94,9 +94,31 @@ The extension has its own cache to ensure that translations are retained in the 
 
 ![deepl_menu_clear_cache.png](Resources/Public/Images/deepl_menu_clear_cache.png)
 
-You can enable ``clearCache`` in the extension configuration to always flush the translations on page or page content change. By default it is disabled.
+### Translation memory
 
-With ``translationMemory`` enabled, translations are stored per paragraph, heading or list item as well. A text that appears on many pages, such as a menu item, is translated and stored once. When a page changes, the next request notices it and sends only the changed text to DeepL; no cache has to be cleared and ``clearCache`` is ignored. The memory needs the database tables of this extension: run *Admin Tools > Maintenance > Analyze Database Structure* after enabling it.
+Since version 2.1 translations are also stored per paragraph, heading or list item (``translationMemory``, enabled by default):
+
+* A text that appears on many pages, such as a menu item or a cookie banner, is translated and paid for once.
+* When a page changes, the next request notices it and sends only the changed text to DeepL. No cache has to be cleared, ``clearCache`` is ignored.
+* The first heading of a content element is sent to DeepL as context of its texts. It is not billed.
+
+The memory needs two database tables. After an update, run *Admin Tools > Maintenance > Analyze Database Structure*; until then pages are translated as before.
+
+Translations no page uses any more are removed by the command ``deepl:memory:cleanup``, by default those nobody requested for 90 days. Run it regularly, e.g. with the scheduler task *Execute console commands*:
+
+```bash
+vendor/bin/typo3 deepl:memory:cleanup --days=90
+```
+
+The cache overview in the Info module shows per target language how many translations the memory holds, the characters DeepL billed for them and the characters it saved since.
+
+Changes in 2.1 that integrators may notice:
+
+* ``BeforeTranslatingMainContentEvent`` is dispatched before the texts of the document processors are translated, no longer after.
+* The cached translation of a page is stored together with a hash of the page it was made from. Translations cached before the update are kept.
+* A page whose markup changes on every request, e.g. by a CSRF token, is put together from the memory on every request instead of being served from the cache. This costs no DeepL characters, but some milliseconds.
+
+Without translation memory, a translation stays cached until it is cleared. Enable ``clearCache`` in the extension configuration to clear it on every page or content change.
 
 A dedicated view in the InfoModule provides a detailed overview of all cached pages.
 
