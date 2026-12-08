@@ -125,6 +125,22 @@ abstract class AbstractTranslationTestCase extends FunctionalTestCase
     {
         $body = $response->getBody();
         $body->rewind();
-        return $body->getContents();
+        return self::decodeNonAsciiEntities($body->getContents());
+    }
+
+    /**
+     * Depending on the libxml version, DOMDocument::saveHTML() writes characters outside
+     * ASCII as named entities (&auml;) or as UTF-8 (ä). Assertions compare the UTF-8 form.
+     */
+    protected static function decodeNonAsciiEntities(string $html): string
+    {
+        return (string)preg_replace_callback(
+            '/&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i',
+            static function (array $matches): string {
+                $character = html_entity_decode($matches[0], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                return $character !== $matches[0] && preg_match('/[^\x00-\x7F]/', $character) ? $character : $matches[0];
+            },
+            $html
+        );
     }
 }

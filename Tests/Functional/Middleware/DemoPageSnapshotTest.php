@@ -50,6 +50,7 @@ final class DemoPageSnapshotTest extends AbstractTranslationTestCase
         $billed = 0;
         foreach (FakeDeepL::translateRequests() as $index => $request) {
             foreach ($request['texts'] as $text) {
+                $text = self::decodeNonAsciiEntities($text);
                 $length = mb_strlen(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5));
                 $billed += $length;
                 $sent[] = sprintf("### request %d, %d characters\n%s", $index, $length, $text);

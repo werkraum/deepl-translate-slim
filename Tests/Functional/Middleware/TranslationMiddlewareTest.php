@@ -34,7 +34,7 @@ final class TranslationMiddlewareTest extends AbstractTranslationTestCase
         self::assertStringContainsString('<html lang="EN-GB" dir="ltr">', $body);
         self::assertStringContainsString('<title>EN(Testseite)</title>', $body);
         self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $body);
-        self::assertStringContainsString('<p>EN(Hallo) <strong>EN(Welt)</strong>EN(, sch&ouml;n dich zu sehen.)</p>', $body);
+        self::assertStringContainsString('<p>EN(Hallo) <strong>EN(Welt)</strong>EN(, schön dich zu sehen.)</p>', $body);
         self::assertStringContainsString('<aside><p>EN(Randnotiz)</p></aside>', $body);
         self::assertStringContainsString('<footer><p>EN(Impressum)</p></footer>', $body);
     }
@@ -108,7 +108,7 @@ final class TranslationMiddlewareTest extends AbstractTranslationTestCase
 
         self::assertStringNotContainsString('Nicht übersetzen', $sent);
         self::assertStringNotContainsString('<svg', $sent);
-        self::assertStringContainsString('<div id="c12" class="frame notranslate"><p>Nicht &uuml;bersetzen</p></div>', $body);
+        self::assertStringContainsString('<div id="c12" class="frame notranslate"><p>Nicht übersetzen</p></div>', $body);
         self::assertStringContainsString('<svg viewbox="0 0 10 10"><title>Logo</title><path d="M0 0h10v10z"></path></svg> <span>EN(Werkraum)</span></a>', $body);
     }
 
