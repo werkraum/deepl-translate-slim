@@ -10,22 +10,26 @@
 
 namespace Werkraum\DeeplTranslate;
 
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
-use TYPO3\CMS\Fluid\View\StandaloneView;
+use TYPO3\CMS\Core\View\ViewFactoryData;
+use TYPO3\CMS\Core\View\ViewFactoryInterface;
 
 #[Autoconfigure(public: true)]
 class ExtendedVersionHelper
 {
-
     public function __construct(
-        protected StandaloneView $standaloneView
+        protected ViewFactoryInterface $viewFactory
     ) {
-        $this->standaloneView->setTemplateRootPaths(['EXT:wr_deepl_translate/Resources/Private/Templates/']);
     }
 
     public function render(): string
     {
-        return $this->standaloneView->render('ExtendedVersion');
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        $view = $this->viewFactory->create(new ViewFactoryData(
+            templateRootPaths: ['EXT:wr_deepl_translate/Resources/Private/Templates/'],
+            request: $request instanceof ServerRequestInterface ? $request : null,
+        ));
+        return $view->render('ExtendedVersion');
     }
-
 }

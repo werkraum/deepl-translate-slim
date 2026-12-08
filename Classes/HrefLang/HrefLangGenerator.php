@@ -12,10 +12,8 @@ namespace Werkraum\DeeplTranslate\HrefLang;
 
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Http\Uri;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
-use TYPO3\CMS\Frontend\Controller\TypoScriptFrontendController;
 use TYPO3\CMS\Frontend\Event\ModifyHrefLangTagsEvent;
 
 class HrefLangGenerator
@@ -70,9 +68,6 @@ class HrefLangGenerator
 
     protected function getPageRecord(ServerRequestInterface $request): array
     {
-        if ((new Typo3Version()) < 13) {
-            return $GLOBALS['TSFE']->page;
-        }
         return $request->getAttribute('frontend.page.information')->getPageRecord();
     }
 

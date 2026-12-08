@@ -15,7 +15,9 @@ use TYPO3\CMS\Core\Http\ServerRequestFactory;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Fluid\View\StandaloneView;
+use TYPO3\CMS\Core\View\ViewFactoryData;
+use TYPO3\CMS\Core\View\ViewFactoryInterface;
+use TYPO3\CMS\Fluid\View\FluidViewAdapter;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorInterface;
 use Werkraum\DeeplTranslate\Dom\DomDocumentService;
@@ -26,7 +28,8 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
     private string $text;
 
     public function __construct(
-        private DomDocumentService $domDocumentService
+        private DomDocumentService $domDocumentService,
+        private ViewFactoryInterface $viewFactory,
     ) {
     }
 
@@ -46,16 +49,19 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
             $language = $originalLanguage;
         }
 
-        $deepL = new DeepL();
+        $deepL = GeneralUtility::makeInstance(DeepL::class);
         $currentUri = $request->getUri();
 
-        $translatedByMachineText = (string)$site->getConfiguration()['deepl_translated_by_machine'];
+        $translatedByMachineText = (string)($site->getConfiguration()['deepl_translated_by_machine'] ?? '');
         $translatedByMachineText = \str_replace('originalLink', 'originalLink -> f:format.raw()', $translatedByMachineText);
 
         $languageData = $deepL->languageData($requestedLanguage);
 
-        $view = GeneralUtility::makeInstance(StandaloneView::class);
-        $view->setTemplateSource('<f:format.raw><f:spaceless>' . $translatedByMachineText . '</f:spaceless></f:format.raw>');
+        $view = $this->viewFactory->create(new ViewFactoryData(request: $request));
+        if (!$view instanceof FluidViewAdapter) {
+            throw new \RuntimeException('A Fluid view is required to render the "translated by machine" text.', 1765100000);
+        }
+        $view->getRenderingContext()->getTemplatePaths()->setTemplateSource('<f:format.raw><f:spaceless>' . $translatedByMachineText . '</f:spaceless></f:format.raw>');
         $view->assignMultiple([
             'source' => $language->getNavigationTitle(),
             'target' => $languageData['name'],
@@ -70,7 +76,7 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
         $request = $this->getRequest();
         /** @var Site $site */
         $site = $request->getAttribute('site', null);
-        $translateTranslatedByMachineText = (bool)$site->getConfiguration()['deepl_translate_translated_by_machine'];
+        $translateTranslatedByMachineText = (bool)($site->getConfiguration()['deepl_translate_translated_by_machine'] ?? false);
         if ($translateTranslatedByMachineText) {
             return [$this->text];
         }
@@ -90,7 +96,7 @@ class TranslateByMachineProcessor implements DocumentProcessorInterface
         $request = $this->getRequest();
         /** @var Site $site */
         $site = $request->getAttribute('site', null);
-        $translatedByMachineTarget = (string)$site->getConfiguration()['deepl_translated_by_machine_target'];
+        $translatedByMachineTarget = (string)($site->getConfiguration()['deepl_translated_by_machine_target'] ?? '');
 
         $xpath = new \DOMXPath($document);
         $target = $xpath->query("//*[@id='$translatedByMachineTarget']")->item(0);

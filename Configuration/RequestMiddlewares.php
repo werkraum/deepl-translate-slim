@@ -16,7 +16,10 @@ return [
                 'typo3/cms-frontend/page-resolver',
             ],
             'before' => [
-                'typo3/cms-frontend/tsfe'
+                // TYPO3 v13
+                'typo3/cms-frontend/tsfe',
+                // TYPO3 v14, where the "tsfe" middleware no longer exists
+                'typo3/cms-frontend/prepare-tsfe-rendering',
             ]
         ],
     ],
