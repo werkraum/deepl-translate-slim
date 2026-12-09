@@ -22,6 +22,3 @@ lib.deepLMenu {
     }
   }
 }
-
-page.includeJSFooter.deepl = EXT:wr_deepl_translate/Resources/Public/static/deepl.js
-page.includeJSFooter.deepl.excludeFromConcatenation = 1
