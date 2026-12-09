@@ -88,6 +88,25 @@ dataProcessing {
 </html>
 ```
 
+The translated page is rendered from the same cached page as the original, so
+the menu items cannot know the active language on the server (`active` is
+always `0`). Mark it in the browser instead, from the `deepl` query parameter:
+
+```html
+<script type="module">
+    const current = new URLSearchParams(location.search).get('deepl')?.toLowerCase();
+    document.querySelectorAll('.languagenav a[hreflang]').forEach((link) => {
+        const target = new URL(link.href).searchParams.get('deepl')?.toLowerCase();
+        if (target && target === current) {
+            link.classList.add('active');
+            link.setAttribute('aria-current', 'true');
+        }
+    });
+</script>
+```
+
+The extension itself ships no frontend JavaScript.
+
 ## Caching
 
 The extension has its own cache to ensure that translations are retained in the system even if the content of the pages changes. The service is not free of charge and should be used sparingly. Nevertheless, this cache can be checked and emptied:
