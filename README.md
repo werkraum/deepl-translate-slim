@@ -15,7 +15,7 @@ Translate a whole TYPO3 website on demand with [DeepL](https://www.deepl.com/), 
 * **Accessible:** text left in the source language is marked with its `lang`.
 * **Search engines and bots** get the original page and never cost DeepL characters.
 * **Allowed targets only:** a target language that is not enabled for the site cannot be requested.
-* **Backend:** cache overview with billed and saved characters in the Info module, DeepL usage in the Reports module, cache clearing per page or for the whole site.
+* **Backend:** cache overview with billed and saved characters, DeepL usage in the Reports module, cache clearing per page or for the whole site.
 
 ## Requirements
 
@@ -33,8 +33,8 @@ TYPO3 12 is supported by version 1.x, on the branch [`1.x`](https://github.com/w
    composer require werkraum/deepl-translate-slim
    ```
 
-2. Create the tables of the translation memory: *Admin Tools > Maintenance > Analyze Database Structure*, or `vendor/bin/typo3 extension:setup`.
-3. Enter your DeepL API key in *Admin Tools > Settings > Extension Configuration > wr_deepl_translate* and select *Free* or *Pro* as API type.
+2. Create the tables of the translation memory: *Analyze Database Structure* in the Maintenance module, or `vendor/bin/typo3 extension:setup`.
+3. Enter your DeepL API key in *Settings > Extension Configuration > wr_deepl_translate* and select *Free* or *Pro* as API type.
 
    ![Extension configuration](Resources/Public/Images/deepl_extension_settings.png)
 
@@ -49,7 +49,7 @@ A translated page is available at the URL of the original page with the paramete
 
 ### Extension configuration
 
-*Admin Tools > Settings > Extension Configuration > wr_deepl_translate*
+*Settings > Extension Configuration > wr_deepl_translate*. The Settings and Maintenance modules are in the group *System* in TYPO3 14 and *Admin Tools* in TYPO3 13.
 
 | Key                    | Default                         | Description                                                                                                                                                         |
 |------------------------|---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -143,11 +143,11 @@ When DeepL reports the quota of the account as exceeded (HTTP 456):
 
 ### Backend
 
-The Info module shows the cached translations per page and, per target language, how many translations the memory holds, the characters DeepL billed for them and the characters saved since. The Reports module shows the usage of your DeepL account.
+The module *Deepl Cache Overview*, in *Content > Status* in TYPO3 14 and *Web > Info* in TYPO3 13, shows the cached translations per page and, per target language, how many translations the memory holds, the characters DeepL billed for them and the characters saved since. The Reports module shows the usage of your DeepL account.
 
-![Cache overview in the Info module](Resources/Public/Images/deepl_info_module_cache_overview.png)
+![Deepl Cache Overview](Resources/Public/Images/deepl_info_module_cache_overview.png)
 
-The cached translations can be cleared for one page or for all pages from the cache menu, or on the command line:
+The cached translations can be cleared for all pages from the cache menu in the top bar, for one page with the DeepL button in the module header, or on the command line:
 
 ```bash
 vendor/bin/typo3 deepl:cache:flush 12,34
