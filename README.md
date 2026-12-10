@@ -177,6 +177,14 @@ Events in `Werkraum\DeeplTranslate\Middleware\Event`:
 | `CacheIdentifierEvent`                   | Add to the cache identifier when a page varies by context.                  |
 | `BeforeSettingTranslationIntoCacheEvent` | Change the translation before it is cached and served.                      |
 
+Translation memory and statistics:
+
+| Event (`Werkraum\DeeplTranslate\Translation\Event`) | Use it to |
+|--------------------------------------------------------|-----------|
+| `SegmentsTranslatedEvent`                              | Record what a translation run cost. |
+
+It carries `pageId`, `sourceLanguage`, `targetLanguage`, `billedSegments` and `billedCharacters` (what DeepL translated and billed in this run), `reusedSegments` and `reusedCharacters` (taken from the translation memory, always 0 without it) and `timestamp` (start of the run). Characters are counted like DeepL bills them: text without tags and ignored elements, whitespace included; with translation memory each text block counts once per page. The event also fires when a run fails halfway, with what was translated until then. It does not fire when a page is served from the translation cache, or when nothing was translated or reused.
+
 Document processors work on the HTML document before and after the translation. Implement `Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorInterface`; [ReplaceLinksProcessor](Classes/DocumentProcessor/Processor/ReplaceLinksProcessor.php) is an example.
 
 ## Slim and Pro
