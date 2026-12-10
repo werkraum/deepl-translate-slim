@@ -1,0 +1,7 @@
+services:
+  Werkraum\DeeplTranslate\Tests\Functional\Fixtures\SegmentsTranslatedEventCollector:
+    autowire: false
+    tags:
+      - name: event.listener
+        identifier: 'test/segments-translated-event-collector'
+        event: Werkraum\DeeplTranslate\Translation\Event\SegmentsTranslatedEvent

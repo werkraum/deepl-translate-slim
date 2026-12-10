@@ -18,6 +18,7 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 use Werkraum\DeeplTranslate\DeepL\DeepLException;
 use Werkraum\DeeplTranslate\Middleware\Event\UpdateDeeplTranslationParamsEvent;
+use Werkraum\DeeplTranslate\Translation\Event\SegmentsTranslatedEvent;
 use Werkraum\DeeplTranslate\Translation\Segment\HtmlSegmenter;
 use Werkraum\DeeplTranslate\Translation\Segment\Segment;
 use Werkraum\DeeplTranslate\Translation\Segment\SegmentedText;
@@ -78,10 +79,11 @@ final class SegmentTranslator implements TranslatorInterface
         if ($translations !== []) {
             $this->repository->markUsed(\array_keys($translations), $now);
         }
+        $reused = $translations;
         $missing = \array_diff_key($segments, $translations);
+        $new = [];
         $failure = null;
         if ($missing !== []) {
-            $new = [];
             try {
                 $this->requestTranslations($missing, $parameters, $new);
             } catch (DeepLException $exception) {
@@ -93,6 +95,18 @@ final class SegmentTranslator implements TranslatorInterface
             $translations += $new;
         }
         $this->repository->replaceUsage($scope->pageId, $parameters->targetLanguage, $usages);
+        if ($new !== [] || $reused !== []) {
+            $this->eventDispatcher->dispatch(new SegmentsTranslatedEvent(
+                $scope->pageId,
+                $parameters->sourceLanguage,
+                $parameters->targetLanguage,
+                \count($new),
+                $this->countCharacters($segments, $new),
+                \count($reused),
+                $this->countCharacters($segments, $reused),
+                $now,
+            ));
+        }
 
         $results = [];
         foreach ($documents as $jobKey => $texts) {
@@ -134,10 +148,23 @@ final class SegmentTranslator implements TranslatorInterface
                 'source_text' => $missing[$hash]->source,
                 'translation' => $new[$hash],
                 // what DeepL billed: the text including whitespace, without tags
-                'characters' => \mb_strlen(\html_entity_decode(\strip_tags($missing[$hash]->source), \ENT_QUOTES | \ENT_HTML5, 'UTF-8')),
+                'characters' => CharacterCounter::count($missing[$hash]->source),
             ],
             \array_keys($new)
         ), $now);
+    }
+
+    /**
+     * @param array<string, Segment> $segments
+     * @param array<string, mixed> $hashes the segments to count, by hash
+     */
+    private function countCharacters(array $segments, array $hashes): int
+    {
+        $characters = 0;
+        foreach (\array_intersect_key($segments, $hashes) as $segment) {
+            $characters += CharacterCounter::count($segment->source);
+        }
+        return $characters;
     }
 
     /**
