@@ -126,7 +126,7 @@ When DeepL reports the character quota of the account as exceeded (HTTP 456), it
 
 Translations DeepL returned before a request failed are stored in the translation memory and not paid for twice.
 
-With translation memory and ``partialTranslation`` (enabled by default), a page DeepL could translate only in part is served with the texts the memory holds and the rest in the source language. Typically that is a paragraph changed after the quota ran out. The page is cached for the retry interval only; the next request after it sends the missing texts to DeepL. With ``partialTranslation`` disabled, or without translation memory, such a page is served untranslated, as before.
+With translation memory and ``partialTranslation`` (enabled by default), a page DeepL could translate only in part is served with the texts the memory holds and the rest in the source language. Typically that is a paragraph changed after the quota ran out. The page is cached for the retry interval only; the next request after it sends the missing texts to DeepL. Texts left in the source language are marked with its language for screen readers (WCAG 3.1.2): the element holding the text gets a ``lang`` attribute, other text is wrapped in ``<span lang="…">``. Text in a ``title``, an ``option`` or an attribute value is never wrapped. With ``partialTranslation`` disabled, or without translation memory, such a page is served untranslated, as before.
 
 Without translation memory, a translation stays cached until it is cleared. Enable ``clearCache`` in the extension configuration to clear it on every page or content change.
 

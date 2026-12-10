@@ -253,7 +253,7 @@ final class SegmentTranslationTest extends TranslationBehaviourTestCase
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('<html lang="EN-GB" dir="ltr">', $body);
         self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $body);
-        self::assertStringContainsString('<p>Hallo <strong>Welt</strong>, schön, dich zu sehen.</p>', $body);
+        self::assertStringContainsString('<p lang="de">Hallo <strong>Welt</strong>, schön, dich zu sehen.</p>', $body, 'marked for screen readers');
     }
 
     #[Test]

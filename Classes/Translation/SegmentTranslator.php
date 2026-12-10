@@ -104,7 +104,8 @@ final class SegmentTranslator implements TranslatorInterface
                         $translated[$position] = $translations[$hash];
                     }
                 }
-                $results[$jobKey][$textKey] = $document->render($translated);
+                // text left in the source language is marked as such for screen readers (WCAG 3.1.2)
+                $results[$jobKey][$textKey] = $document->render($translated, \strtolower($parameters->sourceLanguage));
             }
         }
         foreach ($jobs as $jobKey => $job) {

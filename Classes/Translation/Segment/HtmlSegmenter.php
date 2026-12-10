@@ -47,6 +47,15 @@ final class HtmlSegmenter
     private const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
     /**
+     * Parents of text that must not get a span around it: elements whose content is text
+     * only, and elements whose children are not phrasing content.
+     */
+    private const NOT_WRAPPABLE = [
+        'html', 'head', 'title', 'select', 'option', 'optgroup', 'datalist', 'textarea',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'colgroup', 'ul', 'ol', 'dl', 'menu',
+    ];
+
+    /**
      * Attributes DeepL reads, kept in the text that is sent.
      */
     private const KEPT_ATTRIBUTES = ['translate', 'lang', 'dir'];
@@ -172,7 +181,7 @@ final class HtmlSegmenter
 
     /**
      * @param list<array{name: string, contentUid: int}> $stack
-     * @return array{contentUid: int, preformatted: bool, heading: bool}
+     * @return array{contentUid: int, preformatted: bool, heading: bool, parent: string}
      */
     private function contextOf(array $stack): array
     {
@@ -186,7 +195,8 @@ final class HtmlSegmenter
             $preformatted = $preformatted || $element['name'] === 'pre';
             $heading = $heading || \in_array($element['name'], self::HEADINGS, true);
         }
-        return ['contentUid' => $contentUid, 'preformatted' => $preformatted, 'heading' => $heading];
+        $parent = $stack === [] ? '' : $stack[\count($stack) - 1]['name'];
+        return ['contentUid' => $contentUid, 'preformatted' => $preformatted, 'heading' => $heading, 'parent' => $parent];
     }
 
     /**
@@ -195,7 +205,7 @@ final class HtmlSegmenter
      *
      * @param list<int> $run
      * @param list<array{type: string, value: string, name: string, closing: bool, selfClosing: bool, attributes: string}> $tokens
-     * @param array{contentUid: int, preformatted: bool, heading: bool}|null $context
+     * @param array{contentUid: int, preformatted: bool, heading: bool, parent: string}|null $context
      * @param array<int, Segment> $segments
      * @param array<int, string> $headings
      */
@@ -244,7 +254,7 @@ final class HtmlSegmenter
     /**
      * @param list<int> $run
      * @param list<array{type: string, value: string, name: string, closing: bool, selfClosing: bool, attributes: string}> $tokens
-     * @param array{contentUid: int, preformatted: bool, heading: bool} $context
+     * @param array{contentUid: int, preformatted: bool, heading: bool, parent: string} $context
      */
     private function buildSegment(array $run, array $tokens, array $context): ?Segment
     {
@@ -293,14 +303,30 @@ final class HtmlSegmenter
             $source = (string)\preg_replace('/[ \t\n\r\f]+/', ' ', $source);
         }
 
+        $first = $run[0];
+        $last = $run[\count($run) - 1];
+        $before = $tokens[$first - 1] ?? null;
+        $after = $tokens[$last + 1] ?? null;
+        $container = null;
+        if (
+            $before !== null && $after !== null
+            && $before['type'] === 'tag' && !$before['closing'] && !$before['selfClosing']
+            && $after['type'] === 'tag' && $after['closing'] && $after['name'] === $before['name']
+            && !\in_array($before['name'], ['html', 'head'], true)
+        ) {
+            $container = $first - 1;
+        }
+
         return new Segment(
-            firstToken: $run[0],
-            lastToken: $run[\count($run) - 1],
+            firstToken: $first,
+            lastToken: $last,
             source: $source,
             attributes: $attributes,
             leadingWhitespace: $leading,
             trailingWhitespace: $trailing,
             contentUid: $context['contentUid'],
+            container: $container,
+            wrappable: $context['parent'] !== '' && !\in_array($context['parent'], self::NOT_WRAPPABLE, true),
         );
     }
 

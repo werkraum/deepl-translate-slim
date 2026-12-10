@@ -126,6 +126,55 @@ final class HtmlSegmenterTest extends UnitTestCase
         self::assertSame('<p>One</p><p>Zwei</p>', $segmented->render([0 => 'One']));
     }
 
+    public static function untranslatedLanguageDataProvider(): array
+    {
+        return [
+            'an element holding the whole segment gets the language' => [
+                '<p class="x">Hallo <strong>Welt</strong></p>',
+                '<p class="x" lang="de">Hallo <strong>Welt</strong></p>',
+            ],
+            'whitespace around the segment belongs to the element' => [
+                "<li>\n  Eins\n</li>",
+                "<li lang=\"de\">\n  Eins\n</li>",
+            ],
+            'a language of the element is replaced' => [
+                '<h2 lang="en" id="c1">Titel</h2>',
+                '<h2 lang="de" id="c1">Titel</h2>',
+            ],
+            'the title gets the attribute, never markup' => [
+                '<head><title>Testseite</title></head>',
+                '<head><title lang="de">Testseite</title></head>',
+            ],
+            'text beside a block element is wrapped in a span' => [
+                '<div>Rest <span>außen</span><p>Eins</p></div>',
+                '<div><span lang="de">Rest <span>außen</span></span><p lang="de">Eins</p></div>',
+            ],
+            'text without an element around it stays as it is, it may be an attribute value' => [
+                'Zur Startseite',
+                'Zur Startseite',
+            ],
+            'an option is not wrapped' => [
+                '<select><option value="1">Eins</option>, <b>x</b> und Text</select>',
+                '<select><option value="1" lang="de">Eins</option>, <b>x</b> und Text</select>',
+            ],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('untranslatedLanguageDataProvider')]
+    public function aSegmentWithoutTranslationIsMarkedWithTheSourceLanguage(string $html, string $expected): void
+    {
+        self::assertSame($expected, (new HtmlSegmenter())->segment($html)->render([], 'de'));
+    }
+
+    #[Test]
+    public function aTranslatedSegmentIsNotMarked(): void
+    {
+        $segmented = (new HtmlSegmenter())->segment('<p>Eins</p><p>Zwei</p>');
+
+        self::assertSame('<p>One</p><p lang="de">Zwei</p>', $segmented->render([0 => 'One'], 'de'));
+    }
+
     #[Test]
     public function segmentsKnowTheirContentElementAndItsHeading(): void
     {

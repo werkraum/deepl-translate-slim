@@ -23,6 +23,8 @@ final readonly class Segment
     /**
      * @param string $source the text sent to DeepL, attributes replaced by i="n"
      * @param list<string> $attributes original opening tags, placeholder i="n" is index n - 1
+     * @param int|null $container token of the opening tag of the element whose whole content is this segment
+     * @param bool $wrappable whether the segment may be wrapped in a span, false e.g. inside a title or an option
      */
     public function __construct(
         public int $firstToken,
@@ -33,6 +35,8 @@ final readonly class Segment
         public string $trailingWhitespace = '',
         public int $contentUid = 0,
         public string $context = '',
+        public ?int $container = null,
+        public bool $wrappable = false,
     ) {}
 
     public function withContext(string $context): self
@@ -46,6 +50,8 @@ final readonly class Segment
             $this->trailingWhitespace,
             $this->contentUid,
             $context,
+            $this->container,
+            $this->wrappable,
         );
     }
 
