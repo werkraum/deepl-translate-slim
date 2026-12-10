@@ -24,7 +24,9 @@ final class CharacterCounter
     public static function count(string $html, array $ignoredTags = []): int
     {
         foreach ($ignoredTags as $tag) {
-            $html = (string)\preg_replace('#<(' . \preg_quote($tag, '#') . ')\b[^>]*>.*?</\1\s*>#is', '', $html);
+            // preg_replace() returns null when PCRE gives up, e.g. at its backtrack limit on a whole page:
+            // better to count too much than to report that nothing was billed
+            $html = \preg_replace('#<(' . \preg_quote($tag, '#') . ')\b[^>]*>.*?</\1\s*>#is', '', $html) ?? $html;
         }
         return \mb_strlen(\html_entity_decode(\strip_tags($html), \ENT_QUOTES | \ENT_HTML5, 'UTF-8'));
     }

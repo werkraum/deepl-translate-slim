@@ -27,6 +27,7 @@ final class SegmentsTranslatedEvent
         public readonly int $billedCharacters,
         public readonly int $reusedSegments,
         public readonly int $reusedCharacters,
+        /** Unix time the translation run started at */
         public readonly int $timestamp,
     ) {}
 }

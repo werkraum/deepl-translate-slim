@@ -36,4 +36,23 @@ final class CharacterCounterTest extends UnitTestCase
     {
         self::assertSame(2, CharacterCounter::count('<p>a</p><script>x</script>'));
     }
+
+    #[Test]
+    public function countsTheUnmodifiedTextWhenPcreGivesUp(): void
+    {
+        $backtrackLimit = \ini_get('pcre.backtrack_limit');
+        $jit = \ini_get('pcre.jit');
+        \ini_set('pcre.jit', '0');
+        \ini_set('pcre.backtrack_limit', '10');
+        try {
+            $html = '<script>' . \str_repeat('x', 1000) . '</script>';
+            \preg_match('#<(script)\b[^>]*>.*?</\1\s*>#is', $html);
+            self::assertSame(\PREG_BACKTRACK_LIMIT_ERROR, \preg_last_error(), 'the limit is hit, otherwise this test proves nothing');
+
+            self::assertSame(1000, CharacterCounter::count($html, ['script']));
+        } finally {
+            \ini_set('pcre.backtrack_limit', (string)$backtrackLimit);
+            \ini_set('pcre.jit', (string)$jit);
+        }
+    }
 }

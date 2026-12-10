@@ -76,8 +76,9 @@ final class SegmentTranslationTest extends TranslationBehaviourTestCase
         $this->flushPageTranslations();
         HtmlFixtureRenderer::$replacements = ['<aside><p>Randnotiz</p></aside>' => '<aside><p>Randnotiz</p><p>Randnotiz</p></aside>'];
 
-        $this->requestPage();
+        $body = $this->body($this->requestPage());
 
+        self::assertSame(2, substr_count($body, '<p>EN(Randnotiz)</p>'), 'the duplicate paragraph is really on the page');
         self::assertCount(1, SegmentsTranslatedEventCollector::$events);
         self::assertSame($once->billedSegments, SegmentsTranslatedEventCollector::$events[0]->billedSegments);
         self::assertSame($once->billedCharacters, SegmentsTranslatedEventCollector::$events[0]->billedCharacters);
