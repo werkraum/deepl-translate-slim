@@ -79,7 +79,7 @@ final class DirectTranslator implements TranslatorInterface
     {
         $segments += \count($texts);
         foreach ($texts as $text) {
-            $characters += CharacterCounter::count($text, $ignoredTags);
+            $characters += CharacterCounter::count((string)$text, $ignoredTags);
         }
     }
 
