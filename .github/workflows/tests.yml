@@ -18,7 +18,7 @@ jobs:
         php: ['8.2', '8.3', '8.4']
         typo3: ['^13.4', '^14.3']
     env:
-      COMPOSER_ROOT_VERSION: 2.1.x-dev
+      COMPOSER_ROOT_VERSION: 2.2.x-dev
       typo3DatabaseDriver: pdo_sqlite
       # security advisories are audited with PUST, not here: a new advisory must not
       # stop the tests of every TYPO3 version until a fixed release is out
