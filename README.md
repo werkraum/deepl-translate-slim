@@ -1,71 +1,99 @@
-# What does it do?
+# DeepL Translate Slim for TYPO3
 
-Translate all your pages on demand, without additional configuration. You do not need to set up more than one language in TYPO3. Enable Translation targets in your site configuration and display a language menu with our [Menu Integration](#menu-integration) and you are ready to go.
+Translate a whole TYPO3 website on demand with [DeepL](https://www.deepl.com/), without a second language tree. You keep one language in TYPO3, enable the DeepL target languages in the site configuration and add a language menu. A visitor who picks a language gets the page translated in the frontend, and the translation is stored so that every text is paid for once.
 
-+ Pages are only translated on demand
-  + a middleware processes the response from TYPO3 and has it translated by DeepL
-  + the translation process can be customized to your needs [Custom Translation Processing](#custom-translation-processing)
-+ all translation targets are validated
-  + e.g. if you disabled ``DK`` it is not possible to bypass this value
-+ search bots are excluded by default (otherwise they could use up you api translation volume)
-+ all fetched translations are stored in a separate [cache](#caching) (to further protect you api volume)
+* **Demo and documentation (German):** [deepl.werkraum.net](https://deepl.werkraum.net/)
+* **Extension key:** `wr_deepl_translate` · **Composer:** `werkraum/deepl-translate-slim`
+* **Pro version:** glossary, reCAPTCHA protection, settings per site language and splitting of large pages, see [Slim and Pro](#slim-and-pro)
 
-## Further Infos
+## Features
 
-[Demo Link (german)](https://deepl.werkraum.net/)
+* **On demand:** a PSR-15 middleware translates the rendered page when a visitor requests it with `?deepl=<target>`. Nothing is translated in advance.
+* **Translation memory:** every paragraph, heading and list item is stored with its translation. Text that appears on many pages, such as the menu, the footer or a cookie banner, is translated and paid for once.
+* **No cache clearing:** a changed page is noticed on its next request, and only the changed text is sent to DeepL.
+* **Quota exceeded:** the page stays translated with the texts the memory holds, DeepL is not asked again for an hour, and the rest is translated afterwards.
+* **Accessible:** text left in the source language is marked with its `lang`.
+* **Search engines and bots** get the original page and never cost DeepL characters.
+* **Allowed targets only:** a target language that is not enabled for the site cannot be requested.
+* **Backend:** cache overview with billed and saved characters in the Info module, DeepL usage in the Reports module, cache clearing per page or for the whole site.
 
-[first News (german)](https://werkraum.net/news/deepl-uebersetzungen-in-typo3)
+## Requirements
 
-[https://werkraum.net/typo3-deepl-integration (german)](https://werkraum.net/typo3-deepl-integration)
+* TYPO3 13.4 LTS or 14
+* PHP 8.2 or newer with the extensions `curl` and `dom`
+* A DeepL API key, [DeepL API Free](https://www.deepl.com/pro-api) is enough to start
+
+TYPO3 12 is supported by version 1.x, on the branch [`1.x`](https://github.com/werkraum/deepl-translate-slim/tree/1.x).
 
 ## Installation
 
-``composer require werkraum/deepl-translate-slim``
+1. Install the extension:
 
-## Extension Setup
+   ```bash
+   composer require werkraum/deepl-translate-slim
+   ```
 
-You have to provide an ``authenticationKey``. Make sure to set the API Type to *pro* if you have a pro account.
+2. Create the tables of the translation memory: *Admin Tools > Maintenance > Analyze Database Structure*, or `vendor/bin/typo3 extension:setup`.
+3. Enter your DeepL API key in *Admin Tools > Settings > Extension Configuration > wr_deepl_translate* and select *Free* or *Pro* as API type.
 
-![deepl_extension_settings.png](Resources/Public/Images/deepl_extension_settings.png)
+   ![Extension configuration](Resources/Public/Images/deepl_extension_settings.png)
 
-### Global Configuration Values
+4. Enable the target languages in the site configuration, tab *DeepL*: select the source language and the *Allowed targets*.
+5. Add a [language menu](#language-menu) to your page template.
+6. Exclude the translated URLs from search engines in your `robots.txt`, see [Search engines and bots](#search-engines-and-bots).
+7. Add a scheduler task *Execute console commands* with `deepl:memory:cleanup`, see [Translation memory](#translation-memory).
 
-| Key                | Description                                                                                                                                                    |
-|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| authenticationKey  | The authentication Key for the DeepL Api [Deepl API Key](https://support.deepl.com/hc/en-us/articles/360020695820-API-Key-for-DeepL-s-API)                     |
-| host               | The API Type. Free and Pro have different Endpoints.  [Free and Pro](https://support.deepl.com/hc/en-us/articles/360021183620-DeepL-API-Free-vs-DeepL-API-Pro) |
-| formality          | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| ignoreTags         | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| splitSentences     | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| preserveFormatting | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| nonSplittingTags   | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| outlineDetection   | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| splittingTags      | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
-| clearCache         | See [Caching](#Caching)                                                                                                                                        |
-| translationMemory  | See [Translation memory](#translation-memory)                                                                                                                  |
-| partialTranslation | See [Quota exceeded](#quota-exceeded)                                                                                                                          |
-| quotaRetryInterval | See [Quota exceeded](#quota-exceeded)                                                                                                                          |
+A translated page is available at the URL of the original page with the parameter `deepl`, for example `https://example.com/about-us?deepl=EN-GB`.
 
-## Site Configuration Values
+## Configuration
 
-| Name                                             | Key                                   | Description                                                                                                                                                                                                                                                 |
-|--------------------------------------------------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| (default/fallback) Source Language               | default_deepl_source_language         | The source language DeepL will use to translate from. Can be disabled for each language. See languages.                                                                                                                                                     |
-| (default/fallback) Allowed targets               | default_deepl_allowed_languages       | Add all allowed languages as alternate links. (clear the page cache to make this change take effect!)                                                                                                                                                       |
-| Hreflang                                         | deepl_hreflang                        | Only this languages will be offered for translation. Can be changed for each language. See languages.                                                                                                                                                       |
-| Exclude Elements                                 | deepl_exclude_elements_by_selector    | Exclude HTML elements from translation by CSS3 Selector (comma-separated!)                                                                                                                                                                                  |
-| Split content                                    | deepl_split_content_by_selectors      | DeepL has a content-length limit per translation request so we need to split our html into parts. Specify parts of your HTML by a comma-separated list of CSS3 selectors which can be translated separately. e.g. "#page-header,#page-content,#page-footer" |
-| Replace links                                    | deepl_replace_links                   | Add the language param "deepl" to all links?                                                                                                                                                                                                                |
-| Skip links                                       | deepl_replace_links_attribute         | Yes/No                                                                                                                                                                                                                                                      |
-| Translated by machine placeholder                | deepl_translated_by_machine           | You have the following placeholder: {source}, {target}, {originalLink}                                                                                                                                                                                      |
-| Target for the Translated by machine placeholder | deepl_translated_by_machine_target    | Please specify an html element with an ID                                                                                                                                                                                                                   |
-| Translate the Translated by machine placeholder  | deepl_translate_translated_by_machine | Yes/No                                                                                                                                                                                                                                                      |
-| Recaptcha Protection                             | deepl_recaptcha                       | Enable recaptcha verification to allow access to translated content.                                                                                                                                                                                        |
-| Recaptcha Verify Page                            | deepl_recaptcha_redirect_to_page      | PAge to redirect the user to verify their access via recaptcha. The configured page has to display the recaptcha verify plugin.                                                                                                                             |
+### Extension configuration
 
-## Menu Integration
+*Admin Tools > Settings > Extension Configuration > wr_deepl_translate*
 
-The extension has a custom `\Werkraum\DeeplTranslate\DataProcessing\DeepLMenuProcessor` to provide the enabled DeepL translation targets. It provides the same values as the `\TYPO3\CMS\Frontend\DataProcessing\LanguageMenuProcessor`
+| Key                    | Default                         | Description                                                                                                                                                         |
+|------------------------|---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `authenticationKey`    |                                 | Your [DeepL API key](https://support.deepl.com/hc/en-us/articles/360020695820-API-Key-for-DeepL-s-API).                                                             |
+| `host`                 | `api-free.deepl.com`            | API type: Free or Pro, they have [different endpoints](https://support.deepl.com/hc/en-us/articles/360021183620-DeepL-API-Free-vs-DeepL-API-Pro).                 |
+| `formality`            | `default`                       | Formality of the translation, for target languages that support it.                                                                                                |
+| `translationMemory`    | `1`                             | Store translations per paragraph, heading and list item, see [Translation memory](#translation-memory).                                                           |
+| `partialTranslation`   | `1`                             | Serve a page translated in part when DeepL fails for some of its text, see [Quota exceeded](#quota-exceeded).                                                      |
+| `quotaRetryInterval`   | `3600`                          | Seconds DeepL is not asked again after it reported the quota as exceeded. Minimum 60.                                                                             |
+| `collapseWhitespace`   | `1`                             | Reduce runs of whitespace in text before sending it, because DeepL bills whitespace. Disable it if your CSS uses `white-space: pre` outside of `pre` elements.   |
+| `clearCache`           | `0`                             | Without translation memory only: clear the cached translations of a page whenever it or its content changes.                                                      |
+| `tag_handling`         | `xml`                           | [DeepL parameters](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation) for the handling of markup.                                                          |
+| `tag_handling_version` | `v1`                            |                                                                                                                                                                     |
+| `ignoreTags`           | `script,style,img,audio,video`  |                                                                                                                                                                     |
+| `splitSentences`       | `nonewlines`                    |                                                                                                                                                                     |
+| `preserveFormatting`   | `0`                             |                                                                                                                                                                     |
+| `nonSplittingTags`     |                                 |                                                                                                                                                                     |
+| `outlineDetection`     | `1`                             |                                                                                                                                                                     |
+| `splittingTags`        |                                 |                                                                                                                                                                     |
+
+### Site configuration
+
+*Site Management > Sites > your site > tab DeepL*
+
+| Setting                                         | Key                                     | Default                 | Description                                                                                                       |
+|-------------------------------------------------|-----------------------------------------|-------------------------|-------------------------------------------------------------------------------------------------------------------|
+| Source Language                                 | `default_deepl_source_language`         |                         | The site language DeepL translates from.                                                                          |
+| Allowed targets                                 | `default_deepl_allowed_languages`       |                         | The DeepL target languages offered for translation. Other targets are refused.                                   |
+| Hreflang                                        | `deepl_hreflang`                        | off                     | Add the allowed targets as alternate links (`hreflang`). Clear the page cache after changing it.                 |
+| Exclude Elements                                | `deepl_exclude_elements_by_selector`    | `.notranslate`          | Comma-separated CSS selectors of elements that are not translated.                                               |
+| Replace links                                   | `deepl_replace_links`                   | off                     | Add the parameter `deepl` to the links and forms of a translated page, so visitors stay in their language.       |
+| Skip links                                      | `deepl_replace_links_attribute`         | `hreflang`              | Comma-separated attributes: links with one of them keep their URL, e.g. the language menu.                       |
+| Translated by machine placeholder               | `deepl_translated_by_machine`           | a notice in English     | Notice shown on translated pages. Placeholders: `{source}`, `{target}`, `{originalLink}`.                        |
+| Target for the Translated by machine placeholder| `deepl_translated_by_machine_target`    | `translated_by_machine` | ID of the HTML element the notice is inserted into.                                                               |
+| Translate the Translated by machine placeholder | `deepl_translate_translated_by_machine` | on                      | Translate the notice into the target language.                                                                    |
+| Split content                                   | `deepl_split_content_by_selectors`      |                         | Pro: translate large pages in parts, given as comma-separated CSS selectors.                                     |
+| Recaptcha Protection                            | `deepl_recaptcha`                       |                         | Pro: ask visitors to pass reCAPTCHA before a translation is served.                                              |
+| Recaptcha Verify Page                           | `deepl_recaptcha_redirect_to_page`      |                         | Pro: page with the reCAPTCHA plugin that visitors are sent to.                                                    |
+
+With the Pro version, source language and allowed targets can also be set per site language.
+
+## Language menu
+
+Include the static TypoScript *[wr_deepl_translate] Base* and render `lib.deepLMenu`, or use the data processor in your own template. `DeepLMenuProcessor` provides the allowed targets with the same keys as TYPO3's `LanguageMenuProcessor`:
 
 ```typo3_typoscript
 dataProcessing {
@@ -77,80 +105,91 @@ dataProcessing {
 ```
 
 ```html
-<html data-namespace-typo3-fluid="true"
-      xmlns:f="http://typo3.org/ns/TYPO3/Fluid/ViewHelpers"
->
-<nav class="nav languagenav text-uppercase notranslate">
-    <f:for each="{menu}" as="item" iteration="iter">
-        <a class="nav-link" href="{item.link}" hreflang="{item.hreflang}" rel="alternate nofollow" title="{item.title}">
-            <span>{item.title}</span>
-        </a>
+<nav class="notranslate">
+    <f:for each="{menu}" as="item">
+        <a href="{item.link}" hreflang="{item.hreflang}" rel="alternate nofollow">{item.title}</a>
     </f:for>
 </nav>
-</html>
 ```
 
-## Caching
+Give the links an `hreflang` attribute and keep the menu out of the translation with `notranslate`, so that its URLs and language names stay as they are.
 
-The extension has its own cache to ensure that translations are retained in the system even if the content of the pages changes. The service is not free of charge and should be used sparingly. Nevertheless, this cache can be checked and emptied:
+## Caching and costs
 
-![deepl_menu_clear_cache.png](Resources/Public/Images/deepl_menu_clear_cache.png)
+DeepL bills every translated character, so the extension keeps what it paid for.
 
 ### Translation memory
 
-Since version 2.1 translations are also stored per paragraph, heading or list item (``translationMemory``, enabled by default):
+With `translationMemory` (default) a page is cut into paragraphs, headings and list items. Each of them is stored with its translation and reused on every page that contains it. Only text the memory does not know yet is sent to DeepL, in as few requests as possible. The first heading of a content element is sent along as context, which DeepL does not bill.
 
-* A text that appears on many pages, such as a menu item or a cookie banner, is translated and paid for once.
-* When a page changes, the next request notices it and sends only the changed text to DeepL. No cache has to be cleared, ``clearCache`` is ignored.
-* The first heading of a content element is sent to DeepL as context of its texts. It is not billed.
+A translated page is also cached as a whole, together with a hash of the page it was made from. When the page changes, the next request notices it and translates it again from the memory: only the changed text costs. No cache has to be cleared, `clearCache` is ignored.
 
-The memory needs two database tables. After an update, run *Admin Tools > Maintenance > Analyze Database Structure*; until then pages are translated as before.
-
-Translations no page uses any more are removed by the command ``deepl:memory:cleanup``, by default those nobody requested for 90 days. Run it regularly, e.g. with the scheduler task *Execute console commands*:
+Translations no page uses any more are removed by a console command, by default those nobody requested for 90 days. Run it regularly, e.g. with the scheduler task *Execute console commands*:
 
 ```bash
 vendor/bin/typo3 deepl:memory:cleanup --days=90
 ```
 
-The cache overview in the Info module shows per target language how many translations the memory holds, the characters DeepL billed for them and the characters it saved since.
-
-Changes in 2.1 that integrators may notice:
-
-* ``BeforeTranslatingMainContentEvent`` is dispatched before the texts of the document processors are translated, no longer after.
-* The cached translation of a page is stored together with a hash of the page it was made from. Translations cached before the update are kept.
-* A page whose markup changes on every request, e.g. by a CSRF token, is put together from the memory on every request instead of being served from the cache. This costs no DeepL characters, but some milliseconds.
+Without translation memory, a page is translated as a whole and stays cached until the cache is cleared.
 
 ### Quota exceeded
 
-When DeepL reports the character quota of the account as exceeded (HTTP 456), it is not asked to translate again for ``quotaRetryInterval`` seconds (default 3600). Clearing the DeepL cache asks it again at once, e.g. after the quota was raised.
+When DeepL reports the quota of the account as exceeded (HTTP 456):
 
-Translations DeepL returned before a request failed are stored in the translation memory and not paid for twice.
+* Translations DeepL returned before are stored, even when a later request for the same page fails. Nothing is paid twice.
+* DeepL is not asked to translate again for `quotaRetryInterval` seconds. Clearing the DeepL cache asks it again at once, e.g. after the quota was raised.
+* With `partialTranslation` (default) and the translation memory, the page is served with the texts the memory holds and the rest in the source language, typically a paragraph changed after the quota ran out. The page is renewed on the first request after the retry interval. Untranslated text is marked with the source language for screen readers ([WCAG 3.1.2](https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html)): its element gets a `lang` attribute, other text a `<span lang="…">`.
+* With `partialTranslation` disabled, or without translation memory, the page is served untranslated.
 
-With translation memory and ``partialTranslation`` (enabled by default), a page DeepL could translate only in part is served with the texts the memory holds and the rest in the source language. Typically that is a paragraph changed after the quota ran out. The page is cached for the retry interval only; the next request after it sends the missing texts to DeepL. Texts left in the source language are marked with its language for screen readers (WCAG 3.1.2): the element holding the text gets a ``lang`` attribute, other text is wrapped in ``<span lang="…">``. Text in a ``title``, an ``option`` or an attribute value is never wrapped. With ``partialTranslation`` disabled, or without translation memory, such a page is served untranslated, as before.
+### Backend
 
-Without translation memory, a translation stays cached until it is cleared. Enable ``clearCache`` in the extension configuration to clear it on every page or content change.
+The Info module shows the cached translations per page and, per target language, how many translations the memory holds, the characters DeepL billed for them and the characters saved since. The Reports module shows the usage of your DeepL account.
 
-A dedicated view in the InfoModule provides a detailed overview of all cached pages.
+![Cache overview in the Info module](Resources/Public/Images/deepl_info_module_cache_overview.png)
 
-![deepl_info_module_cache_overview.png](Resources/Public/Images/deepl_info_module_cache_overview.png)
+The cached translations can be cleared for one page or for all pages from the cache menu, or on the command line:
 
-## Custom Translation Processing
+```bash
+vendor/bin/typo3 deepl:cache:flush 12,34
+```
 
-You can customize and extend the translation process by implementing a custom DocumentProcessor with the Interface ``\Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorInterface``.
+![Clear the DeepL cache](Resources/Public/Images/deepl_menu_clear_cache.png)
 
-Look into [ReplaceLinksProcessor.php](Classes/DocumentProcessor/Processor/ReplaceLinksProcessor.php) to see it in action.
+## Search engines and bots
 
-## SEO and Bots
-
-To save DeepL resources and avoid spamming the translation service, we use the following rules:
-
-- search bots are excluded by default (otherwise they could use up your api translation volume)
-- all fetched translations are stored in a separate cache (to further protect your api volume)
-
-You should exclude all Urls with ``deepl`` from your robots.txt file. For example:
+Machine translations are meant for visitors, not for the search index. Requests from bots and crawlers are never translated: they get the original page and cost no DeepL characters. Exclude the translated URLs in your `robots.txt`:
 
 ```
 User-agent: *
-Disallow: /*?deepl=/
-Disallow: /*&deepl=/
+Disallow: /*?deepl=
+Disallow: /*&deepl=
 ```
+
+## Extending the translation
+
+Events in `Werkraum\DeeplTranslate\Middleware\Event`:
+
+| Event                                    | Use it to                                                                    |
+|------------------------------------------|------------------------------------------------------------------------------|
+| `IsTranslationAllowedEvent`              | Decide per request whether the page is translated. Bot detection uses it.   |
+| `BeforeTranslatingMainContentEvent`      | Change the HTML before it is sent to DeepL.                                  |
+| `UpdateDeeplTranslationParamsEvent`      | Change the parameters of the DeepL request, e.g. a glossary.                |
+| `CacheIdentifierEvent`                   | Add to the cache identifier when a page varies by context.                  |
+| `BeforeSettingTranslationIntoCacheEvent` | Change the translation before it is cached and served.                      |
+
+Document processors work on the HTML document before and after the translation. Implement `Werkraum\DeeplTranslate\DocumentProcessor\DocumentProcessorInterface`; [ReplaceLinksProcessor](Classes/DocumentProcessor/Processor/ReplaceLinksProcessor.php) is an example.
+
+## Slim and Pro
+
+Slim is free and contains the complete translation with translation memory, caching and the backend modules. [DeepL Translate Pro](https://deepl.werkraum.net/slim-vs-pro) adds:
+
+* a glossary maintained in the TYPO3 backend
+* reCAPTCHA protection of your DeepL quota against scrapers
+* source language and targets per site language
+* splitting of large pages and translation of `title` attributes
+
+## Support and license
+
+Questions, bugs and ideas: [GitHub issues](https://github.com/werkraum/deepl-translate-slim/issues). For help with setup or the Pro version contact [werkraum Digitalmanufaktur](https://werkraum.net/).
+
+Licensed under the GNU General Public License, version 2 or later, see [LICENSE.txt](LICENSE.txt).
