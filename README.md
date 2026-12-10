@@ -43,6 +43,8 @@ You have to provide an ``authenticationKey``. Make sure to set the API Type to *
 | splittingTags      | See [Deepl API Reference](https://developers.deepl.com/docs/api-reference/translate/openapi-spec-for-text-translation)                                         |
 | clearCache         | See [Caching](#Caching)                                                                                                                                        |
 | translationMemory  | See [Translation memory](#translation-memory)                                                                                                                  |
+| partialTranslation | See [Quota exceeded](#quota-exceeded)                                                                                                                          |
+| quotaRetryInterval | See [Quota exceeded](#quota-exceeded)                                                                                                                          |
 
 ## Site Configuration Values
 
@@ -117,6 +119,14 @@ Changes in 2.1 that integrators may notice:
 * ``BeforeTranslatingMainContentEvent`` is dispatched before the texts of the document processors are translated, no longer after.
 * The cached translation of a page is stored together with a hash of the page it was made from. Translations cached before the update are kept.
 * A page whose markup changes on every request, e.g. by a CSRF token, is put together from the memory on every request instead of being served from the cache. This costs no DeepL characters, but some milliseconds.
+
+### Quota exceeded
+
+When DeepL reports the character quota of the account as exceeded (HTTP 456), it is not asked to translate again for ``quotaRetryInterval`` seconds (default 3600). Clearing the DeepL cache asks it again at once, e.g. after the quota was raised.
+
+Translations DeepL returned before a request failed are stored in the translation memory and not paid for twice.
+
+With translation memory and ``partialTranslation`` (enabled by default), a page DeepL could translate only in part is served with the texts the memory holds and the rest in the source language. Typically that is a paragraph changed after the quota ran out. The page is cached for the retry interval only; the next request after it sends the missing texts to DeepL. With ``partialTranslation`` disabled, or without translation memory, such a page is served untranslated, as before.
 
 Without translation memory, a translation stays cached until it is cleared. Enable ``clearCache`` in the extension configuration to clear it on every page or content change.
 

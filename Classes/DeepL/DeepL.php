@@ -80,6 +80,11 @@ class DeepL implements LoggerAwareInterface, SingletonInterface
     private EventDispatcherInterface $eventDispatcher;
 
     /**
+     * Seconds DeepL is not asked to translate after it reported the quota as exceeded.
+     */
+    private int $quotaRetryInterval;
+
+    /**
      * DeepL constructor
      */
     public function __construct(?string $authKey = null, ?string $host = null)
@@ -94,6 +99,15 @@ class DeepL implements LoggerAwareInterface, SingletonInterface
         $this->eventDispatcher = GeneralUtility::makeInstance(EventDispatcherInterface::class);
 
         $this->debug = getenv('DEEPL_DUMMY_REQUESTS') && (bool)getenv('DEEPL_DUMMY_REQUESTS');
+        $this->quotaRetryInterval = self::quotaRetryInterval($config);
+    }
+
+    /**
+     * @param array<string, mixed> $config extension configuration
+     */
+    public static function quotaRetryInterval(array $config): int
+    {
+        return \max(60, (int)($config['quotaRetryInterval'] ?? 3600));
     }
 
     /**
@@ -216,8 +230,22 @@ class DeepL implements LoggerAwareInterface, SingletonInterface
                 $_SERVER['REQUEST_URI'] ?? '',
             ]
         ]);
+        // while the quota is exceeded every request would fail, after the time it took
+        $cache = GeneralUtility::makeInstance(DeeplCacheManager::class)->getCache('deepl_translate_cache');
+        $quotaIdentifier = 'deepl_quota_exceeded_' . \md5($this->host . $this->authKey);
+        if ($cache->has($quotaIdentifier)) {
+            throw new DeepLException('Quota exceeded, DeepL is asked again after ' . $this->quotaRetryInterval . ' seconds', DeepLException::QUOTA_EXCEEDED);
+        }
         // request the DeepL API
-        $translationsArray = $this->request($url, $body);
+        try {
+            $translationsArray = $this->request($url, $body);
+        } catch (DeepLException $exception) {
+            if ($exception->isQuotaExceeded()) {
+                // flushed together with the translations, so clearing them asks DeepL again
+                $cache->set($quotaIdentifier, \time(), ['deepl_translations'], $this->quotaRetryInterval);
+            }
+            throw $exception;
+        }
 
         // return an empty array if no translations were made
         return $translationsArray['translations'] ?? [];

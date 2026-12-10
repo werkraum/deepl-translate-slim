@@ -31,3 +31,9 @@ collapseWhitespace=1
 
 # cat=Advanced; type=boolean; label=Translation memory: Store translations per paragraph, list item or heading instead of per page. Unchanged text is taken from the memory on every page and is not sent to DeepL again. A translated page is renewed as soon as the page changes, no cache has to be cleared. Requires the database tables of this extension (Admin Tools > Maintenance > Analyze Database Structure).
 translationMemory=1
+
+# cat=Advanced; type=boolean; label=Partial translation: When DeepL fails for part of a page, e.g. because the quota is exceeded, serve the page with the text translated so far and the rest in the source language. The rest is translated on a request after the retry interval. Requires the translation memory. Disabled, such a page is served untranslated.
+partialTranslation=1
+
+# cat=Advanced; type=int+; label=Retry interval (seconds): After DeepL reported the quota as exceeded it is not asked again for this time, and a page translated in part is renewed after it. Clearing the DeepL cache asks DeepL again at once. Minimum 60.
+quotaRetryInterval=3600

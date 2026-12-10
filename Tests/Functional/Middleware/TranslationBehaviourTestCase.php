@@ -16,6 +16,7 @@ namespace Werkraum\DeeplTranslate\Tests\Functional\Middleware;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Frontend\Page\CacheHashCalculator;
 use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
+use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\HtmlFixtureRenderer;
 use Werkraum\DeeplTranslatePro\EventListener\UpdateDeeplTranslationParamsEventListener;
 
 /**
@@ -38,6 +39,22 @@ abstract class TranslationBehaviourTestCase extends AbstractTranslationTestCase
         self::assertStringContainsString('<p>EN(Hallo) <strong>EN(Welt)</strong>EN(, schön dich zu sehen.)</p>', $body);
         self::assertStringContainsString('<aside><p>EN(Randnotiz)</p></aside>', $body);
         self::assertStringContainsString('<footer><p>EN(Impressum)</p></footer>', $body);
+    }
+
+    #[Test]
+    public function deepLIsNotAskedAgainWhileTheQuotaIsExceeded(): void
+    {
+        FakeDeepL::$quota = 0;
+        $this->requestPage();
+        self::assertCount(1, FakeDeepL::translateRequests());
+        FakeDeepL::reset();
+        HtmlFixtureRenderer::$replacements = ['Randnotiz' => 'Randbemerkung'];
+
+        $response = $this->requestPage();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('Randbemerkung', $this->body($response));
+        self::assertSame([], FakeDeepL::translateRequests());
     }
 
     #[Test]
