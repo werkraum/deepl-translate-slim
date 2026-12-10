@@ -20,6 +20,9 @@ jobs:
     env:
       COMPOSER_ROOT_VERSION: 2.1.x-dev
       typo3DatabaseDriver: pdo_sqlite
+      # security advisories are audited with PUST, not here: a new advisory must not
+      # stop the tests of every TYPO3 version until a fixed release is out
+      COMPOSER_POLICY_ADVISORIES_BLOCK: '0'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
