@@ -12,6 +12,10 @@ namespace Werkraum\DeeplTranslate\DeepL;
 
 class DeepLException extends \Exception
 {
+    /**
+     * HTTP status of DeepL when the character limit of the account is reached.
+     */
+    public const QUOTA_EXCEEDED = 456;
 
     /**
      * @var string
@@ -32,5 +36,10 @@ class DeepLException extends \Exception
     public function setDetail($detail): void
     {
         $this->detail = $detail;
+    }
+
+    public function isQuotaExceeded(): bool
+    {
+        return $this->getCode() === self::QUOTA_EXCEEDED;
     }
 }

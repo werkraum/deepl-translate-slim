@@ -42,6 +42,7 @@ use Werkraum\DeeplTranslate\Translation\Segment\SegmentRepository;
 use Werkraum\DeeplTranslate\Translation\SegmentTranslator;
 use Werkraum\DeeplTranslate\Translation\TranslationJob;
 use Werkraum\DeeplTranslate\Translation\TranslationParameters;
+use Werkraum\DeeplTranslate\Translation\IncompleteTranslationException;
 use Werkraum\DeeplTranslate\Translation\TranslationScope;
 
 class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
@@ -187,7 +188,18 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                     $deepL->supportsFormality($requestedLanguage)
                 );
                 $translator = $translationMemory ? $this->segmentTranslator : $this->directTranslator;
-                $results = $translator->translate($jobs, $parameters, new TranslationScope((int)$pageArguments?->getPageId()));
+                // a page translated in part is cached only until DeepL is asked again
+                $lifetime = null;
+                try {
+                    $results = $translator->translate($jobs, $parameters, new TranslationScope((int)$pageArguments?->getPageId()));
+                } catch (IncompleteTranslationException $exception) {
+                    if (!(bool)($config['partialTranslation'] ?? true)) {
+                        throw $exception;
+                    }
+                    $this->logger->warning('The page ' . $pageArguments->getPageId() . ' is translated into ' . $requestedLanguage . ' in part: ' . $exception->getMessage());
+                    $results = $exception->results;
+                    $lifetime = DeepL::quotaRetryInterval($config);
+                }
 
                 foreach ($processors as $index => $processor) {
                     if (isset($jobs[$index])) {
@@ -215,7 +227,8 @@ class TranslationMiddleware implements MiddlewareInterface, LoggerAwareInterface
                 $this->cache->set(
                     $event->getCacheIdentifier(),
                     $sourceHash === null ? $event->getText() : ['source' => $sourceHash, 'translation' => $event->getText()],
-                    $event->getTags()
+                    $event->getTags(),
+                    $lifetime
                 );
             }
 

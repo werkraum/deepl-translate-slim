@@ -16,6 +16,7 @@ namespace Werkraum\DeeplTranslate\Translation;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
+use Werkraum\DeeplTranslate\DeepL\DeepLException;
 use Werkraum\DeeplTranslate\Middleware\Event\UpdateDeeplTranslationParamsEvent;
 use Werkraum\DeeplTranslate\Translation\Segment\HtmlSegmenter;
 use Werkraum\DeeplTranslate\Translation\Segment\Segment;
@@ -30,6 +31,10 @@ use Werkraum\DeeplTranslate\Translation\Segment\SegmentRepository;
  * The key of a segment is its source together with every parameter that changes the
  * result, the glossary included: the same paragraph on another page is a hit, a
  * changed paragraph or a new glossary is not.
+ *
+ * When DeepL fails, e.g. because the quota is exceeded, the translations received so
+ * far are stored and an IncompleteTranslationException carries the page with the
+ * remaining segments in the source language.
  */
 final class SegmentTranslator implements TranslatorInterface
 {
@@ -74,20 +79,17 @@ final class SegmentTranslator implements TranslatorInterface
             $this->repository->markUsed(\array_keys($translations), $now);
         }
         $missing = \array_diff_key($segments, $translations);
+        $failure = null;
         if ($missing !== []) {
-            $new = $this->requestTranslations($missing, $parameters);
-            $this->repository->add(\array_map(
-                static fn (string $hash): array => [
-                    'hash' => $hash,
-                    'source_lang' => $parameters->sourceLanguage,
-                    'target_lang' => $parameters->targetLanguage,
-                    'source_text' => $missing[$hash]->source,
-                    'translation' => $new[$hash],
-                    // what DeepL billed: the text including whitespace, without tags
-                    'characters' => \mb_strlen(\html_entity_decode(\strip_tags($missing[$hash]->source), \ENT_QUOTES | \ENT_HTML5, 'UTF-8')),
-                ],
-                \array_keys($new)
-            ), $now);
+            $new = [];
+            try {
+                $this->requestTranslations($missing, $parameters, $new);
+            } catch (DeepLException $exception) {
+                $failure = $exception;
+            } finally {
+                // what DeepL translated is paid for: keep it, even when a later request failed
+                $this->store($new, $missing, $parameters, $now);
+            }
             $translations += $new;
         }
         $this->repository->replaceUsage($scope->pageId, $parameters->targetLanguage, $usages);
@@ -102,13 +104,40 @@ final class SegmentTranslator implements TranslatorInterface
                         $translated[$position] = $translations[$hash];
                     }
                 }
-                $results[$jobKey][$textKey] = $document->render($translated);
+                // text left in the source language is marked as such for screen readers (WCAG 3.1.2)
+                $results[$jobKey][$textKey] = $document->render($translated, \strtolower($parameters->sourceLanguage));
             }
         }
         foreach ($jobs as $jobKey => $job) {
             $results[$jobKey] ??= [];
         }
+        if ($failure !== null) {
+            throw new IncompleteTranslationException($results, \count(\array_diff_key($segments, $translations)), $failure);
+        }
         return $results;
+    }
+
+    /**
+     * @param array<string, string> $new translation by hash
+     * @param array<string, Segment> $missing
+     */
+    private function store(array $new, array $missing, TranslationParameters $parameters, int $now): void
+    {
+        if ($new === []) {
+            return;
+        }
+        $this->repository->add(\array_map(
+            static fn (string $hash): array => [
+                'hash' => $hash,
+                'source_lang' => $parameters->sourceLanguage,
+                'target_lang' => $parameters->targetLanguage,
+                'source_text' => $missing[$hash]->source,
+                'translation' => $new[$hash],
+                // what DeepL billed: the text including whitespace, without tags
+                'characters' => \mb_strlen(\html_entity_decode(\strip_tags($missing[$hash]->source), \ENT_QUOTES | \ENT_HTML5, 'UTF-8')),
+            ],
+            \array_keys($new)
+        ), $now);
     }
 
     /**
@@ -130,10 +159,13 @@ final class SegmentTranslator implements TranslatorInterface
      * Sends the missing segments, grouped by their context (DeepL takes one context per
      * request) and cut into requests below the limits of the API.
      *
+     * Stops at the first failed request, the translations received until then are in $translations.
+     *
      * @param array<string, Segment> $missing
-     * @return array<string, string> translation by hash
+     * @param array<string, string> $translations translation by hash
+     * @throws DeepLException
      */
-    private function requestTranslations(array $missing, TranslationParameters $parameters): array
+    private function requestTranslations(array $missing, TranslationParameters $parameters, array &$translations): void
     {
         $byContext = [];
         foreach ($missing as $hash => $segment) {
@@ -141,7 +173,6 @@ final class SegmentTranslator implements TranslatorInterface
         }
 
         $deepL = GeneralUtility::makeInstance(DeepL::class);
-        $translations = [];
         foreach ($byContext as $context => $sources) {
             foreach ($this->chunk($sources) as $chunk) {
                 $response = $deepL->translate(
@@ -167,7 +198,6 @@ final class SegmentTranslator implements TranslatorInterface
                 }
             }
         }
-        return $translations;
     }
 
     /**

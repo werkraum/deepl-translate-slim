@@ -29,15 +29,26 @@ final readonly class SegmentedText
 
     /**
      * @param array<int, string> $translations translated sources, keyed like $segments
+     * @param string $untranslatedLanguage language of the source, marks every segment without translation
+     *                                     with it (lang attribute of its element or a span around it)
      */
-    public function render(array $translations): string
+    public function render(array $translations, string $untranslatedLanguage = ''): string
     {
         $replacements = [];
+        $markedTags = [];
+        $spans = [];
         foreach ($this->segments as $position => $segment) {
             if (isset($translations[$position])) {
                 $replacements[$segment->firstToken] = $position;
+            } elseif ($untranslatedLanguage !== '') {
+                if ($segment->container !== null) {
+                    $markedTags[$segment->container] = self::withLanguage($this->tokens[$segment->container], $untranslatedLanguage);
+                } elseif ($segment->wrappable) {
+                    $spans[$segment->firstToken] = $segment->lastToken;
+                }
             }
         }
+        $spanEnds = \array_flip($spans);
         $result = '';
         $skipUntil = -1;
         foreach ($this->tokens as $index => $token) {
@@ -50,8 +61,27 @@ final readonly class SegmentedText
                 $skipUntil = $segment->lastToken;
                 continue;
             }
-            $result .= $token;
+            if (isset($spans[$index])) {
+                $result .= '<span lang="' . \htmlspecialchars($untranslatedLanguage) . '">';
+            }
+            $result .= $markedTags[$index] ?? $token;
+            if (isset($spanEnds[$index])) {
+                $result .= '</span>';
+            }
         }
         return $result;
+    }
+
+    /**
+     * Sets the lang attribute of an opening tag, replacing one it has.
+     */
+    private static function withLanguage(string $tag, string $language): string
+    {
+        $attribute = 'lang="' . \htmlspecialchars($language) . '"';
+        $replaced = \preg_replace('#(?<=\s)lang\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>"\']+)#i', $attribute, $tag, 1, $count);
+        if ($count > 0) {
+            return (string)$replaced;
+        }
+        return (string)\preg_replace('#\s*(/?>)$#', ' ' . $attribute . '$1', $tag, 1);
     }
 }

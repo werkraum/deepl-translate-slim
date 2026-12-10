@@ -239,6 +239,84 @@ final class SegmentTranslationTest extends TranslationBehaviourTestCase
         self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $this->body($response));
     }
 
+    #[Test]
+    public function aChangedParagraphStaysUntranslatedWhileTheQuotaIsExceeded(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        FakeDeepL::$quota = 0;
+        HtmlFixtureRenderer::$replacements = ['schön dich zu sehen' => 'schön, dich zu sehen'];
+
+        $response = $this->requestPage();
+        $body = $this->body($response);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('<html lang="EN-GB" dir="ltr">', $body);
+        self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $body);
+        self::assertStringContainsString('<p lang="de">Hallo <strong>Welt</strong>, schön, dich zu sehen.</p>', $body, 'marked for screen readers');
+    }
+
+    #[Test]
+    public function aPartlyTranslatedPageIsServedFromTheCacheWithoutAskingDeepLUntilTheRetryInterval(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        FakeDeepL::$quota = 0;
+        HtmlFixtureRenderer::$replacements = ['schön dich zu sehen' => 'schön, dich zu sehen'];
+        $partial = $this->body($this->requestPage());
+        FakeDeepL::reset();
+        $hits = $this->segmentHits();
+
+        self::assertSame($partial, $this->body($this->requestPage()));
+        self::assertSame([], FakeDeepL::translateRequests());
+        self::assertSame($hits, $this->segmentHits(), 'served from the page cache');
+    }
+
+    #[Test]
+    public function theMissingTextIsTranslatedAfterTheRetryInterval(): void
+    {
+        $this->requestPage();
+        FakeDeepL::reset();
+        FakeDeepL::$quota = 0;
+        HtmlFixtureRenderer::$replacements = ['schön dich zu sehen' => 'schön, dich zu sehen'];
+        $this->requestPage();
+        FakeDeepL::reset();
+        $this->letTheRetryIntervalPass();
+
+        $body = $this->body($this->requestPage());
+
+        self::assertSame(['Hallo <strong>Welt</strong>, schön, dich zu sehen.'], $this->sentTexts());
+        self::assertStringContainsString('EN(Hallo) <strong>EN(Welt)</strong>EN(, schön, dich zu sehen.)', $body);
+    }
+
+    #[Test]
+    public function translationsReceivedBeforeTheQuotaRanOutAreKept(): void
+    {
+        FakeDeepL::$quota = 1;
+        $this->requestPage();
+        $requests = FakeDeepL::translateRequests();
+        self::assertGreaterThan(1, count($requests), 'the page needs more than one request');
+        FakeDeepL::reset();
+        $this->letTheRetryIntervalPass();
+
+        $body = $this->body($this->requestPage());
+
+        self::assertNotSame([], $this->sentTexts());
+        self::assertSame([], array_values(array_intersect($requests[0]['texts'], $this->sentTexts())), 'what DeepL translated is not sent again');
+        self::assertStringContainsString('<h1>EN(Willkommen)</h1>', $body);
+        self::assertStringContainsString('EN(Hallo) <strong>EN(Welt)</strong>EN(, schön dich zu sehen.)', $body);
+    }
+
+    /**
+     * Moves the expiry of every cache entry of the translations one hour, the default
+     * retry interval, into the past.
+     */
+    private function letTheRetryIntervalPass(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('cache_deepl_translate_cache')
+            ->executeStatement('UPDATE cache_deepl_translate_cache SET expires = expires - 3601');
+    }
+
     private function segmentHits(): int
     {
         return (int)$this->get(ConnectionPool::class)->getConnectionForTable('tx_deepl_segment')

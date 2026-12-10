@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Werkraum\DeeplTranslate\Tests\Functional\Fixtures;
 
 use Werkraum\DeeplTranslate\DeepL\DeepL;
+use Werkraum\DeeplTranslate\DeepL\DeepLException;
 
 /**
  * Replaces the HTTP layer of the DeepL client, registered as XCLASS in functional tests.
@@ -37,10 +38,17 @@ class FakeDeepL extends DeepL
      */
     public static ?\Closure $translation = null;
 
+    /**
+     * Translate requests DeepL answers before it reports the quota as exceeded (HTTP 456),
+     * null for no limit.
+     */
+    public static ?int $quota = null;
+
     public static function reset(): void
     {
         self::$requests = [];
         self::$translation = null;
+        self::$quota = null;
     }
 
     /**
@@ -95,6 +103,10 @@ class FakeDeepL extends DeepL
             ];
         }
         if ($resource === 'translate') {
+            if (self::$quota !== null && self::$quota-- <= 0) {
+                // what DeepL::request() makes of the answer of DeepL
+                throw new DeepLException('Quota exceeded', 456);
+            }
             $ignoreTags = array_filter(explode(',', $params['ignore_tags'] ?? ''));
             return [
                 'translations' => array_map(
