@@ -19,16 +19,97 @@ use Werkraum\DeeplTranslatePro\EventListener\UpdateDeeplTranslationParamsEventLi
 use Werkraum\DeeplTranslate\Cache\DeeplCacheManager;
 use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\FakeDeepL;
 use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\HtmlFixtureRenderer;
+use Werkraum\DeeplTranslate\Tests\Functional\Fixtures\SegmentsTranslatedEventCollector;
 
 /**
  * The translation pipeline with translation memory: text blocks are translated once and reused.
  */
 final class SegmentTranslationTest extends TranslationBehaviourTestCase
 {
+    protected array $testExtensionsToLoad = [
+        'werkraum/deepl-translate-slim',
+        'werkraum/deepl-translate',
+        __DIR__ . '/../Fixtures/Extensions/segments_event_collector',
+    ];
+
     protected function setUp(): void
     {
         $this->configurationToUseInTestInstance['EXTENSIONS']['wr_deepl_translate']['translationMemory'] = '1';
         parent::setUp();
+        SegmentsTranslatedEventCollector::$events = [];
+    }
+
+    #[Test]
+    public function dispatchesBilledAndReusedFigures(): void
+    {
+        $this->requestPage();
+
+        self::assertCount(1, SegmentsTranslatedEventCollector::$events);
+        $first = SegmentsTranslatedEventCollector::$events[0];
+        $connection = $this->getConnectionPool()->getConnectionForTable('tx_deepl_segment');
+        self::assertSame(1, $first->pageId);
+        self::assertSame('EN-GB', $first->targetLanguage);
+        self::assertSame(0, $first->reusedSegments);
+        self::assertSame(0, $first->reusedCharacters);
+        self::assertGreaterThan(0, $first->billedSegments);
+        self::assertSame((int)$connection->count('*', 'tx_deepl_segment', []), $first->billedSegments);
+        self::assertSame((int)$connection->executeQuery('SELECT SUM(characters) FROM tx_deepl_segment')->fetchOne(), $first->billedCharacters);
+
+        $this->flushPageTranslations();
+        $this->requestPage();
+
+        self::assertCount(2, SegmentsTranslatedEventCollector::$events);
+        $second = SegmentsTranslatedEventCollector::$events[1];
+        self::assertSame(0, $second->billedSegments);
+        self::assertSame(0, $second->billedCharacters);
+        self::assertSame($first->billedSegments, $second->reusedSegments);
+        self::assertSame($first->billedCharacters, $second->reusedCharacters);
+    }
+
+    #[Test]
+    public function countsEachSegmentOncePerPage(): void
+    {
+        $this->requestPage();
+        $once = SegmentsTranslatedEventCollector::$events[0];
+        SegmentsTranslatedEventCollector::$events = [];
+        $this->getConnectionPool()->getConnectionForTable('tx_deepl_segment')->truncate('tx_deepl_segment');
+        $this->flushPageTranslations();
+        HtmlFixtureRenderer::$replacements = ['<aside><p>Randnotiz</p></aside>' => '<aside><p>Randnotiz</p><p>Randnotiz</p></aside>'];
+
+        $this->requestPage();
+
+        self::assertCount(1, SegmentsTranslatedEventCollector::$events);
+        self::assertSame($once->billedSegments, SegmentsTranslatedEventCollector::$events[0]->billedSegments);
+        self::assertSame($once->billedCharacters, SegmentsTranslatedEventCollector::$events[0]->billedCharacters);
+    }
+
+    #[Test]
+    public function dispatchesBilledSegmentsBeforeIncompleteTranslation(): void
+    {
+        FakeDeepL::$quota = 1;
+
+        $response = $this->requestPage();
+
+        $requests = FakeDeepL::translateRequests();
+        self::assertSame(200, $response->getStatusCode());
+        self::assertGreaterThan(1, count($requests), 'the page needs more than one request');
+        self::assertCount(1, SegmentsTranslatedEventCollector::$events);
+        self::assertSame(count($requests[0]['texts']), SegmentsTranslatedEventCollector::$events[0]->billedSegments);
+        self::assertSame(0, SegmentsTranslatedEventCollector::$events[0]->reusedSegments);
+        self::assertStringContainsString('<p lang="de">', $this->body($response), 'the page is only partly translated');
+    }
+
+    #[Test]
+    public function dispatchesNothingWithoutSegments(): void
+    {
+        HtmlFixtureRenderer::$replacements = [
+            'Willkommen' => '', 'Hallo' => '', 'Welt' => '', ', schön dich zu sehen.' => '', 'mehr anzeigen' => '', 'weniger anzeigen' => '',
+            'Randnotiz' => '', 'Impressum' => '', 'Werkraum' => '', 'Start' => '', 'Zur Startseite' => '', 'Testseite' => '',
+        ];
+
+        $this->requestPage();
+
+        self::assertSame([], SegmentsTranslatedEventCollector::$events);
     }
 
     #[Test]
