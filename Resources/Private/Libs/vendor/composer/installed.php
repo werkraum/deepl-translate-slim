@@ -3,11 +3,11 @@
         'name' => 'lukas/libs',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '540e415720d07e9dd722060ccab6a6f116e6c1b2',
+        'reference' => '56fb90e58154e0f5bddcb9641c0cd68a92359f5f',
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
-        'dev' => true,
+        'dev' => false,
     ),
     'versions' => array(
         'carica/phpcss' => array(
@@ -20,9 +20,9 @@
             'dev_requirement' => false,
         ),
         'jaybizzle/crawler-detect' => array(
-            'pretty_version' => 'v1.2.121',
-            'version' => '1.2.121.0',
-            'reference' => '40ecda6322d4163fe2c6e1dd47c574f580b8487f',
+            'pretty_version' => 'v1.4.3',
+            'version' => '1.4.3.0',
+            'reference' => '1a667c348758a38aa7ab82d596bdc11e2da63002',
             'type' => 'library',
             'install_path' => __DIR__ . '/../jaybizzle/crawler-detect',
             'aliases' => array(),
@@ -31,7 +31,7 @@
         'lukas/libs' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '540e415720d07e9dd722060ccab6a6f116e6c1b2',
+            'reference' => '56fb90e58154e0f5bddcb9641c0cd68a92359f5f',
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
