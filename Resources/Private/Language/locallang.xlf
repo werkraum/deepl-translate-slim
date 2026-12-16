@@ -105,22 +105,22 @@
 			<trans-unit id="site.deepl_authentication_key_notice.label" resname="site.deepl_authentication_key_notice.label">
 				<source>Setup</source>
 			</trans-unit>
-			<trans-unit id="site.deepl_authentication_key_notice.title" resname="site.deepl_authentication_key_notice.title">
+			<trans-unit id="authentication_key_notice.title" resname="authentication_key_notice.title">
 				<source>DeepL is not set up yet</source>
 			</trans-unit>
-			<trans-unit id="site.deepl_authentication_key_notice.where" resname="site.deepl_authentication_key_notice.where">
+			<trans-unit id="authentication_key_notice.where" resname="authentication_key_notice.where">
 				<source>Translations need the authentication key of the DeepL API. Enter it in %s: card "Extension Configuration", button "Configure extensions…", extension "wr_deepl_translate", tab "DeepL", field "authentication key". Only system maintainers have access to this module.</source>
 			</trans-unit>
-			<trans-unit id="site.deepl_authentication_key_notice.account" resname="site.deepl_authentication_key_notice.account">
+			<trans-unit id="authentication_key_notice.account" resname="authentication_key_notice.account">
 				<source>The key is listed in your DeepL account under "API Keys". Keys of DeepL API Free end in ":fx"; then also set "API Type" to "Free".</source>
 			</trans-unit>
-			<trans-unit id="site.deepl_authentication_key_notice.admin_key" resname="site.deepl_authentication_key_notice.admin_key">
+			<trans-unit id="authentication_key_notice.admin_key" resname="authentication_key_notice.admin_key">
 				<source>The "DeepL Admin API key" (ending in ":adm") in the extension configuration of DeepL Translate Pro is not this key: it only feeds the dashboard statistics and cannot translate.</source>
 			</trans-unit>
 			<trans-unit id="site.deepl_authentication_key_notice.afterwards" resname="site.deepl_authentication_key_notice.afterwards">
 				<source>Once the key is saved, the DeepL settings of this site appear here.</source>
 			</trans-unit>
-			<trans-unit id="site.deepl_authentication_key_notice.settings_module" resname="site.deepl_authentication_key_notice.settings_module">
+			<trans-unit id="authentication_key_notice.settings_module" resname="authentication_key_notice.settings_module">
 				<source>the "Settings" module of the Admin Tools</source>
 			</trans-unit>
 			<trans-unit id="memory.title" resname="memory.title">

@@ -1,5 +1,6 @@
 <html
     xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"
+    xmlns:deepl="http://typo3.org/ns/Werkraum/DeeplTranslate/ViewHelpers"
     data-namespace-typo3-fluid="true"
 >
 
@@ -23,6 +24,8 @@
 </f:section>
 
 <f:section name="Content">
+
+    <deepl:authenticationKeyNotice />
 
     <f:if condition="{memoryStatistics}">
         <h2><f:translate key="LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:memory.title" /></h2>
