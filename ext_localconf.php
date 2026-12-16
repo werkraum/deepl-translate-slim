@@ -44,6 +44,12 @@ $GLOBALS['TYPO3_CONF_VARS']['SYS']['formEngine']['nodeRegistry'][1717762840785] 
     'class' => \Werkraum\DeeplTranslate\Backend\Form\Element\ExtendedVersionElement::class,
 ];
 
+$GLOBALS['TYPO3_CONF_VARS']['SYS']['formEngine']['nodeRegistry'][1765872000] = [
+    'nodeName' => 'deeplAuthenticationKeyNotice',
+    'priority' => 40,
+    'class' => \Werkraum\DeeplTranslate\Backend\Form\Element\AuthenticationKeyNoticeElement::class,
+];
+
 $GLOBALS['TYPO3_CONF_VARS']['SYS']['Objects'][\TYPO3\CMS\Backend\Configuration\SiteTcaConfiguration::class] = [
     'className' => \Werkraum\DeeplTranslate\ExtendedSiteTcaConfiguration::class,
 ];

@@ -10,6 +10,16 @@
 
 $ll = 'LLL:EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf:';
 
+// Keeps the DeepL tab visible without an authentication key: all other fields are hidden then
+$GLOBALS['SiteConfiguration']['site']['columns']['deepl_authentication_key_notice'] = [
+    'label' => $ll . 'site.deepl_authentication_key_notice.label',
+    'displayCond' => 'USER:Werkraum\DeeplTranslate\UserFunc\DisplayCond->authenticationKeyMissing',
+    'config' => [
+        'type' => 'none',
+        'renderType' => 'deeplAuthenticationKeyNotice',
+    ],
+];
+
 $GLOBALS['SiteConfiguration']['site']['columns']['default_deepl_source_language'] = [
     'label' => $ll . 'site.default_deepl_source_language.label',
     'description' => $ll . 'site.default_deepl_source_language.description',
@@ -127,4 +137,4 @@ $GLOBALS['SiteConfiguration']['site']['columns']['deepl_recaptcha_redirect_to_pa
     ],
 ];
 
-$GLOBALS['SiteConfiguration']['site']['types']['0']['showitem'] .= ',--div--;DeepL,default_deepl_source_language,default_deepl_allowed_languages,deepl_hreflang,deepl_exclude_elements_by_selector,deepl_split_content_by_selectors,deepl_replace_links,deepl_replace_links_attribute,deepl_translated_by_machine,deepl_translated_by_machine_target,deepl_translate_translated_by_machine,deepl_recaptcha,deepl_recaptcha_redirect_to_page';
+$GLOBALS['SiteConfiguration']['site']['types']['0']['showitem'] .= ',--div--;DeepL,deepl_authentication_key_notice,default_deepl_source_language,default_deepl_allowed_languages,deepl_hreflang,deepl_exclude_elements_by_selector,deepl_split_content_by_selectors,deepl_replace_links,deepl_replace_links_attribute,deepl_translated_by_machine,deepl_translated_by_machine_target,deepl_translate_translated_by_machine,deepl_recaptcha,deepl_recaptcha_redirect_to_page';
