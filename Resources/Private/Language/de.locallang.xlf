@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+	<file source-language="en" target-language="de" datatype="plaintext" original="EXT:wr_deepl_translate/Resources/Private/Language/locallang.xlf" date="2026-12-16T00:00:00Z" product-name="wr_deepl_translate">
+		<header/>
+		<body>
+			<trans-unit id="clearAllCacheTitle" resname="clearAllCacheTitle" approved="yes">
+				<source>Flush DeepL caches</source>
+				<target>DeepL-Caches leeren</target>
+			</trans-unit>
+			<trans-unit id="clearAllCacheDescription" resname="clearAllCacheDescription" approved="yes">
+				<source>Clear all cached translations fetched by DeepL</source>
+				<target>Alle von DeepL abgerufenen und zwischengespeicherten Übersetzungen löschen</target>
+			</trans-unit>
+			<trans-unit id="clearPageCacheTitle" resname="clearPageCacheTitle" approved="yes">
+				<source>Clear all cached translations fetched by DeepL on this page</source>
+				<target>Alle von DeepL abgerufenen und zwischengespeicherten Übersetzungen dieser Seite löschen</target>
+			</trans-unit>
+			<trans-unit id="clearedPageCache.title" resname="clearedPageCache.title" approved="yes">
+				<source>DeepL cache</source>
+				<target>DeepL-Cache</target>
+			</trans-unit>
+			<trans-unit id="clearedPageCache.message.success" resname="clearedPageCache.message.success" approved="yes">
+				<source>Successfully cleared DeepL cache</source>
+				<target>DeepL-Cache erfolgreich geleert</target>
+			</trans-unit>
+			<trans-unit id="clearedPageCache.message.error" resname="clearedPageCache.message.error" approved="yes">
+				<source>Something went wrong clearing the DeepL cache</source>
+				<target>Beim Leeren des DeepL-Caches ist ein Fehler aufgetreten</target>
+			</trans-unit>
+			<trans-unit id="site.default_deepl_source_language.label" resname="site.default_deepl_source_language.label" approved="yes">
+				<source>(default/fallback) Source Language</source>
+				<target>(Standard/Fallback) Ausgangssprache</target>
+			</trans-unit>
+			<trans-unit id="site.default_deepl_source_language.description" resname="site.default_deepl_source_language.description" approved="yes">
+				<source>The source language DeepL will use to translate from. Can be disabled for each language. See languages.</source>
+				<target>Die Ausgangssprache, aus der DeepL übersetzt. Kann für jede Sprache einzeln deaktiviert werden, siehe Sprachen.</target>
+			</trans-unit>
+			<trans-unit id="site.default_deepl_allowed_languages.label" resname="site.default_deepl_allowed_languages.label" approved="yes">
+				<source>(default/fallback) Allowed targets</source>
+				<target>(Standard/Fallback) Erlaubte Zielsprachen</target>
+			</trans-unit>
+			<trans-unit id="site.default_deepl_allowed_languages.description" resname="site.default_deepl_allowed_languages.description" approved="yes">
+				<source>Only this languages will be offered for translation. Can be changed for each language. See languages.</source>
+				<target>Nur diese Sprachen werden zur Übersetzung angeboten. Kann für jede Sprache einzeln geändert werden, siehe Sprachen.</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_hreflang.label" resname="site.deepl_hreflang.label" approved="yes">
+				<source>Hreflang</source>
+				<target>Hreflang</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_hreflang.description" resname="site.deepl_hreflang.description" approved="yes">
+				<source>Add all allowed languages as alternate links. (clear the page cache to make this change take effect!)</source>
+				<target>Alle erlaubten Sprachen als Alternate-Links ausgeben. (Seitencache leeren, damit die Änderung wirkt!)</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_exclude_elements_by_selector.label" resname="site.deepl_exclude_elements_by_selector.label" approved="yes">
+				<source>Exclude Elements</source>
+				<target>Elemente ausschließen</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_exclude_elements_by_selector.description" resname="site.deepl_exclude_elements_by_selector.description" approved="yes">
+				<source>Exclude HTML elements from translation by CSS3 Selector (comma-separated!)</source>
+				<target>HTML-Elemente per CSS3-Selektor von der Übersetzung ausschließen (kommagetrennt!)</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_split_content_by_selectors.label" resname="site.deepl_split_content_by_selectors.label" approved="yes">
+				<source>Split content</source>
+				<target>Inhalt aufteilen</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_split_content_by_selectors.description" resname="site.deepl_split_content_by_selectors.description" approved="yes">
+				<source>DeepL has a content-length limit per translation request so we need to split our html into parts. Specify parts of your HTML by a comma-separated list of CSS3 selectors which can be translated separately. e.g. "#page-header,#page-content,#page-footer"</source>
+				<target>DeepL begrenzt die Länge des Inhalts pro Übersetzungsanfrage, daher wird das HTML in Teile aufgeteilt. Die Teile des HTML, die getrennt übersetzt werden können, als kommagetrennte Liste von CSS3-Selektoren angeben, z. B. "#page-header,#page-content,#page-footer"</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_replace_links.label" resname="site.deepl_replace_links.label" approved="yes">
+				<source>Replace links</source>
+				<target>Links ersetzen</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_replace_links.description" resname="site.deepl_replace_links.description" approved="yes">
+				<source>Add the language param "deepl" to all links?</source>
+				<target>Den Sprachparameter "deepl" an alle Links anhängen?</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_replace_links_attribute.label" resname="site.deepl_replace_links_attribute.label" approved="yes">
+				<source>Skip links with these attributes (comma-separated!)</source>
+				<target>Links mit diesen Attributen überspringen (kommagetrennt!)</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_replace_links_attribute.description" resname="site.deepl_replace_links_attribute.description" approved="yes">
+				<source> </source>
+				<target> </target>
+			</trans-unit>
+			<trans-unit id="site.deepl_translated_by_machine.label" resname="site.deepl_translated_by_machine.label" approved="yes">
+				<source>Translated by machine placeholder</source>
+				<target>Platzhalter „Maschinell übersetzt“</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_translated_by_machine.description" resname="site.deepl_translated_by_machine.description" approved="yes">
+				<source>You have the following placeholder: {source}, {target}, {originalLink}</source>
+				<target>Verfügbare Platzhalter: {source}, {target}, {originalLink}</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_translated_by_machine_target.label" resname="site.deepl_translated_by_machine_target.label" approved="yes">
+				<source>Target for the Translated by machine placeholder</source>
+				<target>Ziel für den Platzhalter „Maschinell übersetzt“</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_translated_by_machine_target.description" resname="site.deepl_translated_by_machine_target.description" approved="yes">
+				<source>Please specify an html element with an ID</source>
+				<target>Bitte ein HTML-Element mit einer ID angeben</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_translate_translated_by_machine.label" resname="site.deepl_translate_translated_by_machine.label" approved="yes">
+				<source>Translate the Translated by machine placeholder</source>
+				<target>Platzhalter „Maschinell übersetzt“ übersetzen</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_translate_translated_by_machine.description" resname="site.deepl_translate_translated_by_machine.description" approved="yes">
+				<source> </source>
+				<target> </target>
+			</trans-unit>
+			<trans-unit id="site.deepl_recaptcha.label" resname="site.deepl_recaptcha.label" approved="yes">
+				<source>Recaptcha Protection</source>
+				<target>reCAPTCHA-Schutz</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_recaptcha.description" resname="site.deepl_recaptcha.description" approved="yes">
+				<source>Use recaptcha verification to allow access to translated content.</source>
+				<target>Zugriff auf übersetzte Inhalte erst nach einer reCAPTCHA-Prüfung erlauben.</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_recaptcha_redirect_to_page.label" resname="site.deepl_recaptcha_redirect_to_page.label" approved="yes">
+				<source>Recaptcha Verify Page</source>
+				<target>reCAPTCHA-Prüfseite</target>
+			</trans-unit>
+			<trans-unit id="site.deepl_recaptcha_redirect_to_page.description" resname="site.deepl_recaptcha_redirect_to_page.description" approved="yes">
+				<source>Use this site to redirect the user to verify their access vie recaptcha.</source>
+				<target>Auf diese Seite werden Besucher weitergeleitet, um ihren Zugriff per reCAPTCHA zu bestätigen.</target>
+			</trans-unit>
+			<trans-unit id="memory.title" resname="memory.title" approved="yes">
+				<source>Translation memory</source>
+				<target>Translation Memory</target>
+			</trans-unit>
+			<trans-unit id="memory.description" resname="memory.description" approved="yes">
+				<source>Translations stored per paragraph, heading or list item, for all sites. Reused characters were taken from the memory instead of being sent to DeepL again.</source>
+				<target>Übersetzungen, gespeichert pro Absatz, Überschrift oder Listenpunkt, für alle Sites. Wiederverwendete Zeichen stammen aus dem Speicher, statt erneut an DeepL gesendet zu werden.</target>
+			</trans-unit>
+			<trans-unit id="memory.language" resname="memory.language" approved="yes">
+				<source>Target language</source>
+				<target>Zielsprache</target>
+			</trans-unit>
+			<trans-unit id="memory.segments" resname="memory.segments" approved="yes">
+				<source>Stored translations</source>
+				<target>Gespeicherte Übersetzungen</target>
+			</trans-unit>
+			<trans-unit id="memory.characters" resname="memory.characters" approved="yes">
+				<source>Billed characters</source>
+				<target>Abgerechnete Zeichen</target>
+			</trans-unit>
+			<trans-unit id="memory.reused" resname="memory.reused" approved="yes">
+				<source>Reused characters</source>
+				<target>Wiederverwendete Zeichen</target>
+			</trans-unit>
+		</body>
+	</file>
+</xliff>
