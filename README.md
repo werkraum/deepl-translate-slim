@@ -38,7 +38,7 @@ TYPO3 12 is supported by version 1.x, on the branch [`1.x`](https://github.com/w
 
    ![Extension configuration](Resources/Public/Images/deepl_extension_settings.png)
 
-4. Enable the target languages in the site configuration, tab *DeepL*: select the source language and the *Allowed targets*.
+4. Enable the target languages in the site configuration, tab *DeepL*: select the source language and the *Allowed targets*. As long as no API key is entered, the tab only shows a notice that says where to enter it.
 5. Add a [language menu](#language-menu) to your page template.
 6. Exclude the translated URLs from search engines in your `robots.txt`, see [Search engines and bots](#search-engines-and-bots).
 7. Add a scheduler task *Execute console commands* with `deepl:memory:cleanup`, see [Translation memory](#translation-memory).

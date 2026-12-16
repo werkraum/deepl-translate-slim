@@ -14,10 +14,15 @@ use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Reports\Status;
 use TYPO3\CMS\Reports\StatusProviderInterface;
+use Werkraum\DeeplTranslate\Backend\AuthenticationKeyNotice;
 use Werkraum\DeeplTranslate\DeepL\DeepL;
 
 class UsageStatus implements StatusProviderInterface
 {
+    public function __construct(
+        private readonly AuthenticationKeyNotice $authenticationKeyNotice,
+    ) {}
+
     /**
      * Returns the status of an extension or (sub)system
      *
@@ -32,12 +37,12 @@ class UsageStatus implements StatusProviderInterface
 
         $authenticationKey = $config['authenticationKey'] ?? '';
 
-        if (empty($authenticationKey)) {
+        if ($this->authenticationKeyNotice->isKeyMissing()) {
             $reports []= GeneralUtility::makeInstance(
                 Status::class,
                 'Authentication key',
                 'missing',
-                'provide a authenticationKey in extension settings',
+                $this->authenticationKeyNotice->renderBody(),
                 \TYPO3\CMS\Core\Type\ContextualFeedbackSeverity::ERROR
             );
         } else {

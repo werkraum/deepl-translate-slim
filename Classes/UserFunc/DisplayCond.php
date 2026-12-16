@@ -30,4 +30,9 @@ class DisplayCond implements SingletonInterface
     {
         return $this->isValid;
     }
+
+    public function authenticationKeyMissing(array $params, EvaluateDisplayConditions $evaluateDisplayConditions)
+    {
+        return !$this->isValid;
+    }
 }
